@@ -32,3 +32,11 @@ jobs:
         with:
           retry-on-snapshot-warnings: true
           retry-on-snapshot-warnings-timeout: 600
+          # Line-creation exception (neoforge-mod-template#131): a forge-1.20.1
+          # PR diffs against a neoforge base, so Minecraft 1.20.1's pinned
+          # io.netty:netty-handler@4.1.82 shows up as newly introduced - forge
+          # 47.4.18 pins it and the line cannot upgrade. The advisories are
+          # TLS/SNI side channels Minecraft's plain-TCP transport does not
+          # exercise; scoped to these ids so any other introduced
+          # vulnerability still fails the gate.
+          allow-ghsas: GHSA-c4c3-7fpv-j4q5, GHSA-3qp7-7mw8-wx86, GHSA-x4gw-5cx5-pgmh, GHSA-c653-97m9-rcg9, GHSA-6mjq-h674-j845, GHSA-fccg-mwvh-qqg4
