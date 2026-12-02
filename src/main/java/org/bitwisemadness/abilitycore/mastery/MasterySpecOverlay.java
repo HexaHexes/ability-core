@@ -13,6 +13,7 @@ import org.bitwisemadness.abilitycore.api.MasteryAxis;
 import org.bitwisemadness.abilitycore.api.MasterySpec;
 import org.bitwisemadness.abilitycore.api.MasteryTarget;
 import org.bitwisemadness.abilitycore.api.MasteryTrigger;
+import org.bitwisemadness.abilitycore.registry.StrictOptionalFields;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -133,27 +134,37 @@ public record MasterySpecOverlay(
     ).apply(instance, Share::new));
 
     private static final Codec<EffectEntry> EFFECT_CODEC =
-            RecordCodecBuilder.create(instance -> instance.group(
-                    AXIS_CODEC.fieldOf("axis").forGetter(EffectEntry::axis),
-                    Codec.STRING.optionalFieldOf("handler")
-                            .forGetter(entry -> Optional.ofNullable(entry.handler()))
-            ).apply(instance, EffectEntry::create));
+            StrictOptionalFields.rejectingBrokenValues(
+                    RecordCodecBuilder.create(instance -> instance.group(
+                            AXIS_CODEC.fieldOf("axis").forGetter(EffectEntry::axis),
+                            Codec.STRING.optionalFieldOf("handler")
+                                    .forGetter(entry -> Optional.ofNullable(entry.handler()))
+                    ).apply(instance, EffectEntry::create)),
+                    Map.of("handler", Codec.STRING));
 
     private static final Codec<MasterySpecOverlay> RECORD_CODEC =
-            RecordCodecBuilder.create(instance -> instance.group(
-                    Codec.DOUBLE.optionalFieldOf("base_gain")
-                            .forGetter(o -> Optional.ofNullable(o.baseGain())),
-                    Codec.STRING.optionalFieldOf("gain_handler")
-                            .forGetter(o -> Optional.ofNullable(o.gainHandler())),
-                    TRIGGER_CODEC.listOf().optionalFieldOf("triggers")
-                            .forGetter(o -> Optional.ofNullable(o.triggers())),
-                    SHARE_CODEC.listOf().optionalFieldOf("shares")
-                            .forGetter(o -> Optional.ofNullable(o.shares())),
-                    EFFECT_CODEC.listOf().optionalFieldOf("effects")
-                            .forGetter(o -> Optional.ofNullable(o.effects())),
-                    Codec.INT.optionalFieldOf("max_level")
-                            .forGetter(o -> Optional.ofNullable(o.maxLevel()))
-            ).apply(instance, MasterySpecOverlay::create));
+            StrictOptionalFields.rejectingBrokenValues(
+                    RecordCodecBuilder.create(instance -> instance.group(
+                            Codec.DOUBLE.optionalFieldOf("base_gain")
+                                    .forGetter(o -> Optional.ofNullable(o.baseGain())),
+                            Codec.STRING.optionalFieldOf("gain_handler")
+                                    .forGetter(o -> Optional.ofNullable(o.gainHandler())),
+                            TRIGGER_CODEC.listOf().optionalFieldOf("triggers")
+                                    .forGetter(o -> Optional.ofNullable(o.triggers())),
+                            SHARE_CODEC.listOf().optionalFieldOf("shares")
+                                    .forGetter(o -> Optional.ofNullable(o.shares())),
+                            EFFECT_CODEC.listOf().optionalFieldOf("effects")
+                                    .forGetter(o -> Optional.ofNullable(o.effects())),
+                            Codec.INT.optionalFieldOf("max_level")
+                                    .forGetter(o -> Optional.ofNullable(o.maxLevel()))
+                    ).apply(instance, MasterySpecOverlay::create)),
+                    Map.of(
+                            "base_gain", Codec.DOUBLE,
+                            "gain_handler", Codec.STRING,
+                            "triggers", TRIGGER_CODEC.listOf(),
+                            "shares", SHARE_CODEC.listOf(),
+                            "effects", EFFECT_CODEC.listOf(),
+                            "max_level", Codec.INT));
 
     /** The overlay codec (REQ-CORE-12); see docs/datapack-overrides.md. */
     public static final Codec<MasterySpecOverlay> CODEC = RECORD_CODEC;

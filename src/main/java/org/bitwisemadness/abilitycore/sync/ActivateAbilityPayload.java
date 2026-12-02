@@ -1,18 +1,16 @@
 package org.bitwisemadness.abilitycore.sync;
 
 import com.mojang.logging.LogUtils;
-import io.netty.buffer.ByteBuf;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import java.util.function.Supplier;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraftforge.network.NetworkEvent;
 import org.bitwisemadness.abilitycore.AbilityCore;
 import org.bitwisemadness.abilitycore.api.ActivationRequest;
 import org.bitwisemadness.abilitycore.api.TargetContext;
@@ -42,10 +40,11 @@ import org.slf4j.Logger;
  * the target hint). It rides the wire because the client owns the slot's
  * stored setting and core never reads consumer state.</p>
  *
- * <p>Registered on the core's network channel with
- * {@code versioned("3").optional()} - version skew disconnects (verified:
- * {@code NetworkComponentNegotiator}), so codec changes require a version
- * bump shipped to both sides together (ADR-003). This record's growth from
+ * <p>Registered as message 0 on the core's channel
+ * ({@link NetworkRegistration}), whose protocol string keeps the
+ * versioned/optional contract of the neoforge registrar - skew
+ * disconnects, absence connects - so codec changes require a version bump
+ * shipped to both sides together (ADR-003). This record's growth from
  * four to seven fields spans those bumps: {@code 1 -> 2} (target hint,
  * hotbar#94) and {@code 2 -> 3} (mode context, issue #113).</p>
  *
@@ -64,7 +63,7 @@ public record ActivateAbilityPayload(
         long clientStamp,
         String targetKind,
         String targetParams,
-        String mode) implements CustomPacketPayload {
+        String mode) {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -91,45 +90,33 @@ public record ActivateAbilityPayload(
     /** The bounded once-per-key set for malformed-payload logging. */
     private static final Set<String> LOGGED_MALFORMED = ConcurrentHashMap.newKeySet();
 
-    public static final Type<ActivateAbilityPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(AbilityCore.MOD_ID, "activate_ability"));
-
-    // 7 fields exceeds StreamCodec.composite's six-pair overloads (issue #113),
-    // so the wire order is written out: record order, field for field.
-    public static final StreamCodec<ByteBuf, ActivateAbilityPayload> STREAM_CODEC = new StreamCodec<>() {
-        @Override
-        public void encode(ByteBuf buf, ActivateAbilityPayload value) {
-            net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.encode(buf, value.abilityId());
-            net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.encode(buf, value.source());
-            net.minecraft.network.codec.ByteBufCodecs.VAR_INT.encode(buf, value.slotContext());
-            net.minecraft.network.codec.ByteBufCodecs.VAR_LONG.encode(buf, value.clientStamp());
-            net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.encode(buf, value.targetKind());
-            net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.encode(buf, value.targetParams());
-            net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.encode(buf, value.mode());
-        }
-
-        @Override
-        public ActivateAbilityPayload decode(ByteBuf buf) {
-            return new ActivateAbilityPayload(
-                    net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.decode(buf),
-                    net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.decode(buf),
-                    net.minecraft.network.codec.ByteBufCodecs.VAR_INT.decode(buf),
-                    net.minecraft.network.codec.ByteBufCodecs.VAR_LONG.decode(buf),
-                    net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.decode(buf),
-                    net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.decode(buf),
-                    net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.decode(buf));
-        }
-    };
-
     /** Pre-mode construction (issue #113): blank mode = no mode context. */
     public ActivateAbilityPayload(String abilityId, String source, int slotContext,
             long clientStamp, String targetKind, String targetParams) {
         this(abilityId, source, slotContext, clientStamp, targetKind, targetParams, "");
     }
 
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    /** Writes the wire form: record order, field for field. */
+    public void encode(FriendlyByteBuf buffer) {
+        buffer.writeUtf(abilityId);
+        buffer.writeUtf(source);
+        buffer.writeVarInt(slotContext);
+        buffer.writeVarLong(clientStamp);
+        buffer.writeUtf(targetKind);
+        buffer.writeUtf(targetParams);
+        buffer.writeUtf(mode);
+    }
+
+    /** Reads what {@link #encode} wrote; the param clamp owns garbage. */
+    public static ActivateAbilityPayload decode(FriendlyByteBuf buffer) {
+        return new ActivateAbilityPayload(
+                buffer.readUtf(),
+                buffer.readUtf(),
+                buffer.readVarInt(),
+                buffer.readVarLong(),
+                buffer.readUtf(),
+                buffer.readUtf(),
+                buffer.readUtf());
     }
 
     /**
@@ -201,23 +188,28 @@ public record ActivateAbilityPayload(
      * input) and logged under {@code diagnostics.malformedPayloadLog}. The
      * server's per-player ceiling ({@code network.activationRatePerSecond})
      * drops over-budget payloads before anything is parsed.
+     *
+     * <p>The channel's {@code consumerMainThread} already runs this on the
+     * server thread - the neoforge handler's own {@code context.enqueueWork}
+     * is the channel's job here (ADR-003).</p>
      */
-    public static void handle(ActivateAbilityPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> {
-            if (context.player() instanceof ServerPlayer serverPlayer) {
-                if (!allowActivation(serverPlayer)) {
-                    return; // over the ceiling: dropped, nothing parsed
-                }
-                var request = toRequest(payload);
-                if (request != null) {
-                    AbilityCore.PIPELINE.run(request, serverPlayer);
-                    return;
-                }
-                // null request = malformed input: dropped, no activation,
-                // no error sent - and a line under the server's log mode
-                logMalformed(payload);
-            }
-        });
+    public static void handle(ActivateAbilityPayload payload,
+            Supplier<NetworkEvent.Context> context) {
+        ServerPlayer serverPlayer = context.get().getSender();
+        if (serverPlayer == null) {
+            return; // serverbound receipt with no sender: nothing to resolve
+        }
+        if (!allowActivation(serverPlayer)) {
+            return; // over the ceiling: dropped, nothing parsed
+        }
+        var request = toRequest(payload);
+        if (request != null) {
+            AbilityCore.PIPELINE.run(request, serverPlayer);
+            return;
+        }
+        // null request = malformed input: dropped, no activation,
+        // no error sent - and a line under the server's log mode
+        logMalformed(payload);
     }
 
     /**

@@ -20,13 +20,13 @@ import org.junit.jupiter.api.Test;
 
 class AbilityDefinitionTest {
 
-    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("tensura", "test_ability");
-    private static final ResourceLocation CATEGORY = ResourceLocation.fromNamespaceAndPath("tensura", "magic");
+    private static final ResourceLocation ID = new ResourceLocation("tensura", "test_ability");
+    private static final ResourceLocation CATEGORY = new ResourceLocation("tensura", "magic");
 
     private AbilityDefinition sample() {
         return new AbilityDefinition(
                 "tensura.skill.test",
-                ResourceLocation.fromNamespaceAndPath("tensura", "textures/skill/common/test.png"),
+                new ResourceLocation("tensura", "textures/skill/common/test.png"),
                 CATEGORY,
                 ActivationType.CHARGED,
                 List.of(new ResourceCost("tensura:magicule", 25.0)),
@@ -38,8 +38,8 @@ class AbilityDefinitionTest {
 
     @Test
     void codecRoundTripsAllFields() {
-        var encoded = AbilityDefinition.CODEC.encodeStart(JsonOps.INSTANCE, sample()).getOrThrow();
-        var decoded = AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
+        var encoded = AbilityDefinition.CODEC.encodeStart(JsonOps.INSTANCE, sample()).result().orElseThrow();
+        var decoded = AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, encoded).result().orElseThrow();
         assertEquals(sample(), decoded);
     }
 
@@ -47,7 +47,7 @@ class AbilityDefinitionTest {
     void codecDropsOptionalFieldsToDefaults() {
         var encoded = com.google.gson.JsonParser.parseString(
                 "{\"display_name\":\"a.b\",\"category\":\"mod:cat\",\"activation_type\":\"instant\"}");
-        var decoded = AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
+        var decoded = AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, encoded).result().orElseThrow();
         assertNull(decoded.iconId());
         assertTrue(decoded.costs().isEmpty(), "absent costs = no declared cost (never null)");
         assertEquals(ConsumptionStrategies.ALL, decoded.consumptionStrategy(),
@@ -63,7 +63,7 @@ class AbilityDefinitionTest {
         var encoded = com.google.gson.JsonParser.parseString(
                 "{\"display_name\":\"a.b\",\"category\":\"mod:cat\",\"activation_type\":\"instant\","
                         + "\"consumption_strategy\":\"in_order\"}");
-        var decoded = AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
+        var decoded = AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, encoded).result().orElseThrow();
         assertEquals(ConsumptionStrategies.IN_ORDER, decoded.consumptionStrategy());
     }
 
@@ -99,20 +99,20 @@ class AbilityDefinitionTest {
         var encoded = com.google.gson.JsonParser.parseString(
                 "{\"display_name\":\"a.b\",\"category\":\"mod:cat\",\"activation_type\":\"instant\","
                         + "\"amount_resolver\":\"static\"}");
-        var decoded = AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
+        var decoded = AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, encoded).result().orElseThrow();
         assertEquals(AmountResolvers.STATIC, decoded.amountResolver());
         var full = AbilityDefinition.CODEC.encodeStart(JsonOps.INSTANCE,
                 new AbilityDefinition("a.b", null, CATEGORY, ActivationType.INSTANT, List.of(),
                         ConsumptionStrategies.ALL, "test:wire_probe", Set.of(), Map.of()))
-                .getOrThrow();
+                .result().orElseThrow();
         assertTrue(full.toString().contains("\"amount_resolver\""),
                 "a non-default resolver names its wire key: " + full);
         // the default never reaches the wire - absent decodes to static, so
         // pre-#103 JSON and re-encoded definitions stay byte-identical
-        var withDefault = AbilityDefinition.CODEC.encodeStart(JsonOps.INSTANCE, sample()).getOrThrow();
+        var withDefault = AbilityDefinition.CODEC.encodeStart(JsonOps.INSTANCE, sample()).result().orElseThrow();
         assertTrue(!withDefault.toString().contains("\"amount_resolver\""),
                 "the default is omitted from the wire: " + withDefault);
-        assertEquals(sample(), AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, withDefault).getOrThrow());
+        assertEquals(sample(), AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, withDefault).result().orElseThrow());
     }
 
     @Test
@@ -120,7 +120,7 @@ class AbilityDefinitionTest {
         // issue #89: N entries survive encode -> decode as a list
         var multi = new AbilityDefinition(
                 "tensura.skill.test",
-                ResourceLocation.fromNamespaceAndPath("tensura", "textures/skill/common/test.png"),
+                new ResourceLocation("tensura", "textures/skill/common/test.png"),
                 CATEGORY,
                 ActivationType.CHARGED,
                 List.of(new ResourceCost("tensura:magicule", 25.0),
@@ -129,8 +129,8 @@ class AbilityDefinitionTest {
                 AmountResolvers.STATIC,
                 Set.of("melee"),
                 Map.of());
-        var encoded = AbilityDefinition.CODEC.encodeStart(JsonOps.INSTANCE, multi).getOrThrow();
-        assertEquals(multi, AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow());
+        var encoded = AbilityDefinition.CODEC.encodeStart(JsonOps.INSTANCE, multi).result().orElseThrow();
+        assertEquals(multi, AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, encoded).result().orElseThrow());
         assertTrue(encoded.toString().contains("\"costs\""), "the wire key is the costs array");
         assertTrue(!encoded.toString().contains("\"cost\""), "the legacy key never appears on the wire");
     }
@@ -142,10 +142,11 @@ class AbilityDefinitionTest {
         var legacy = com.google.gson.JsonParser.parseString(
                 "{\"display_name\":\"a.b\",\"category\":\"mod:cat\",\"activation_type\":\"instant\","
                         + "\"cost\":{\"resource\":\"tensura:aura\",\"amount\":5.0}}");
-        var failure = assertThrows(RuntimeException.class,
-                () -> AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, legacy).getOrThrow());
-        assertTrue(failure.getMessage() != null && failure.getMessage().contains("costs"),
-                "the error names the replacement key: " + failure.getMessage());
+        var result = AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, legacy);
+        assertTrue(result.result().isEmpty(), "the legacy single cost key must not parse");
+        assertTrue(result.error().isPresent()
+                        && result.error().get().toString().contains("costs"),
+                "the error names the replacement key: " + result.error());
     }
 
     @Test
@@ -153,7 +154,7 @@ class AbilityDefinitionTest {
         var encoded = com.google.gson.JsonParser.parseString(
                 "{\"display_name\":\"a.b\",\"category\":\"mod:cat\",\"activation_type\":\"instant\","
                         + "\"tags\":[\"unarmed\",\"passive\"]}");
-        var decoded = AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
+        var decoded = AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, encoded).result().orElseThrow();
         assertEquals(Set.of("unarmed", "passive"), decoded.tags());
     }
 
@@ -165,20 +166,20 @@ class AbilityDefinitionTest {
                 "{\"display_name\":\"a.b\",\"category\":\"mod:cat\",\"activation_type\":\"instant\","
                         + "\"stats\":[{\"label\":\"mod.stat.power\",\"value\":\"200\"},"
                         + "{\"label\":\"mod.stat.range\",\"value\":\"15 m\"}]}");
-        var decoded = AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, withStats).getOrThrow();
+        var decoded = AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, withStats).result().orElseThrow();
         assertEquals(List.of(new Stat("mod.stat.power", "200"), new Stat("mod.stat.range", "15 m")),
                 decoded.stats(), "declaration order is presentation order");
         var full = AbilityDefinition.CODEC.encodeStart(JsonOps.INSTANCE,
                 new AbilityDefinition("a.b", null, CATEGORY, ActivationType.INSTANT, List.of(),
                         ConsumptionStrategies.ALL, AmountResolvers.STATIC, Set.of(), Map.of(),
                         List.of(new Stat("mod.stat.power", "200"))))
-                .getOrThrow();
+                .result().orElseThrow();
         assertTrue(full.toString().contains("\"stats\""),
                 "a declared stat names its wire key: " + full);
-        var empty = AbilityDefinition.CODEC.encodeStart(JsonOps.INSTANCE, sample()).getOrThrow();
+        var empty = AbilityDefinition.CODEC.encodeStart(JsonOps.INSTANCE, sample()).result().orElseThrow();
         assertTrue(!empty.toString().contains("\"stats\""),
                 "the empty default is omitted from the wire: " + empty);
-        assertEquals(sample(), AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, empty).getOrThrow());
+        assertEquals(sample(), AbilityDefinition.CODEC.parse(JsonOps.INSTANCE, empty).result().orElseThrow());
     }
 
     @Test
@@ -227,12 +228,12 @@ class AbilityDefinitionTest {
         // missing category
         assertThrows(Exception.class, () -> AbilityDefinition.CODEC.parse(JsonOps.INSTANCE,
                 com.google.gson.JsonParser.parseString(
-                        "{\"display_name\":\"a.b\",\"activation_type\":\"instant\"}")).getOrThrow());
+                        "{\"display_name\":\"a.b\",\"activation_type\":\"instant\"}")).result().orElseThrow());
         // unknown activation type (strict datapack path)
         assertThrows(Exception.class, () -> AbilityDefinition.CODEC.parse(JsonOps.INSTANCE,
                 com.google.gson.JsonParser.parseString(
                         "{\"display_name\":\"a.b\",\"category\":\"mod:cat\",\"activation_type\":\"sideways\"}"))
-                .getOrThrow());
+                .result().orElseThrow());
     }
 
     @Test

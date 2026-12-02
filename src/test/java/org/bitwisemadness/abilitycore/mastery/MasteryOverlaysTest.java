@@ -23,9 +23,9 @@ import org.junit.jupiter.api.Test;
 class MasteryOverlaysTest {
 
     private static final ResourceLocation DECLARED =
-            ResourceLocation.fromNamespaceAndPath("tensura", "declared_probe");
+            new ResourceLocation("tensura", "declared_probe");
     private static final ResourceLocation UNDECLARED =
-            ResourceLocation.fromNamespaceAndPath("tensura", "undeclared_probe");
+            new ResourceLocation("tensura", "undeclared_probe");
 
     @AfterEach
     void isolate() {
@@ -36,7 +36,7 @@ class MasteryOverlaysTest {
 
     private static MasterySpecOverlay overlay(String json) {
         return MasterySpecOverlay.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json))
-                .getOrThrow();
+                .result().orElseThrow();
     }
 
     @Test

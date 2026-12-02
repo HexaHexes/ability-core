@@ -56,7 +56,7 @@ public record ModeChangeRequest(ResourceLocation abilityId, int slotContext,
     public static ModeChangeRequest fromWire(String abilityId, int slot) {
         ResourceLocation id;
         try {
-            id = ResourceLocation.parse(abilityId);
+            id = new ResourceLocation(abilityId);
         } catch (RuntimeException e) {
             return null;
         }

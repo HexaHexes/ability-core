@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class ConsumptionStrategiesTest {
 
     private static final ResourceLocation ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "strategy_probe");
+            new ResourceLocation("tensura", "strategy_probe");
     private static final ResourceCost A = new ResourceCost("test:a", 10.0);
     private static final ResourceCost B = new ResourceCost("test:b", 5.0);
     private static final ResourceCost C = new ResourceCost("test:c", 1.0);

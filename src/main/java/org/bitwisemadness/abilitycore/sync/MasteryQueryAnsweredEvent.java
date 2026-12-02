@@ -1,6 +1,6 @@
 package org.bitwisemadness.abilitycore.sync;
 
-import net.neoforged.bus.api.Event;
+import net.minecraftforge.eventbus.api.Event;
 
 /**
  * Posted on the client when a {@link MasteryQueryResponse} arrives

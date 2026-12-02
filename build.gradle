@@ -1,10 +1,11 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
-    id 'net.neoforged.moddev' version '2.0.148'
+    id 'checkstyle'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
     id 'com.github.spotbugs' version '6.5.13'
     id 'com.diffplug.spotless' version '8.10.4'
-    id 'checkstyle'
+    id 'org.spongepowered.mixin' version '0.7.38'
 }
 
 version = mod_version
@@ -12,70 +13,87 @@ group = mod_group_id
 
 base {
     // The loader-line jar name (agents/AGENTS.md): the jar is
-    // <mod_id>-neoforge-<mc_version>-<version>.jar, and release.yml derives
+    // <mod_id>-<loader_id>-<mc_version>-<version>.jar, and release.yml derives
     // the same line from gradle.properties for the release tag.
-    archivesName = mod_id + '-neoforge-' + minecraft_version
+    archivesName = mod_id + '-' + loader_id + '-' + minecraft_version
 }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
 }
 
-// Game tests live in their own source set: they compile against main, and are
-// deliberately NOT part of sourceSets.main - so none of it is packaged into the
-// released jar. Declared before neoForge because the mods block below joins it.
+// Game tests compile against main but are never part of it, so the jar cannot
+// ship them. Declared before the minecraft block because the runs' mods
+// configuration joins it.
 sourceSets {
     gametest {
         compileClasspath += sourceSets.main.output + configurations.compileClasspath
         runtimeClasspath += output + sourceSets.main.output + configurations.runtimeClasspath
     }
+    // Contract unit tests (codec/validation/leak gate) need MC/DFU classes on
+    // the test classpath; ForgeGradle supplies them to main through the same
+    // configurations, so the test source set joins them here (the moddev line
+    // used addModdingDependenciesTo sourceSets.test).
+    test {
+        compileClasspath += configurations.compileClasspath
+        runtimeClasspath += configurations.runtimeClasspath
+    }
 }
 
-neoForge {
-    version = project.neo_version
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    copyIdeResources = true
 
     runs {
+        configureEach {
+            workingDirectory project.file('run')
+
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+
+            // Mixin refmaps are keyed to SRG; without these the refmap
+            // resolves to SRG names in the official-mapped dev runtime and
+            // injections miss their targets.
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile',
+                    "${project.buildDir}/createSrgToMcp/output.srg"
+
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                    // Joined so @GameTestHolder is discovered in dev runs;
+                    // still not jarred.
+                    source sourceSets.gametest
+                }
+            }
+        }
+
         client {
-            client()
+            // Dev launch; configureEach above supplies the shared run setup.
         }
 
         server {
-            server()
-            programArgument '--nogui'
+            args '--nogui'
         }
 
-        // Headless test runner. NeoForge's patched server Main boots a
-        // GameTestServer that runs every registered @GameTest and exits - no
-        // window, no live instance. This is the only verification gate.
+        // Headless verification: boots GameTestServer, runs every @GameTest,
+        // exits. The namespace property scopes vanilla's GameTest gate to this
+        // mod.
         gameTestServer {
-            type = "gameTestServer"
-            gameDirectory = project.layout.projectDirectory.dir('run')
-        }
-    }
-
-    // Contract unit tests (codec/validation/leak gate) need MC/DFU classes on the
-    // test classpath; the template's own tests avoided MC so it never wired this.
-    addModdingDependenciesTo sourceSets.test
-
-    mods {
-        "${mod_id}" {
-            sourceSet sourceSets.main
-            // The gametest source set joins the mod for the dev runs so
-            // @GameTestHolder is discovered from FML's scan data. It is still
-            // not in the jar - the jar only packages sourceSets.main.
-            sourceSet sourceSets.gametest
+            property 'forge.enabledGameTestNamespaces', mod_id
         }
     }
 }
 
-// Expand the ${...} placeholders in src/main/templates into the real
-// neoforge.mods.toml at build time, so mod identity is edited in one place
+// Expands the ${...} placeholders in src/main/templates into the real
+// mods.toml at build time, so mod identity is edited in one place
 // (gradle.properties) rather than duplicated in the toml.
 def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
     def replaceProperties = [
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
-            neo_version            : neo_version,
+            forge_version          : forge_version,
+            forge_version_range    : forge_version_range,
             loader_version_range   : loader_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
@@ -89,10 +107,8 @@ def generateModMetadata = tasks.register('generateModMetadata', ProcessResources
     from 'src/main/templates'
     into layout.buildDirectory.dir('generated/sources/modMetadata')
 }
-// Feed the generated metadata in as a resource dir; passing the task provider
-// wires the dependency so the toml is generated before resources are processed.
+// Passing the provider as a source dir also wires the generation order.
 sourceSets.main.resources.srcDir generateModMetadata
-neoForge.ideSyncTask generateModMetadata
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
@@ -102,29 +118,81 @@ tasks.withType(JavaCompile).configureEach {
 // run, so this configuration must stay wired in every derived repo.
 repositories {
     mavenCentral()
+    // SpongePowered - Mixin itself (compile-time only; Forge ships it at
+    // runtime) and its annotation processor for refmap generation.
+    maven {
+        name = 'SpongePowered'
+        url = 'https://repo.spongepowered.org/repository/maven-public/'
+        content { includeGroup 'org.spongepowered' }
+    }
 }
 
 dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    // Optional Ley Lines interop (core#96): compile against their API, never
-    // shade it - the mod ships separately at runtime and the bridge links only
-    // when ModList saw it present. Vendored per their integration guide.
-    compileOnly files('libs/SkysLeyLines-0.5.4.121012.jar')
-    testImplementation files('libs/SkysLeyLines-0.5.4.121012.jar')
+    // Compile-time too: the suite's session listener (vanilla bootstrap for
+    // this line) implements the launcher's ServiceLoader interface.
+    testImplementation 'org.junit.platform:junit-platform-launcher'
+
+    // Forge ships Mixin at runtime; compile against it and run only the
+    // processor for annotation processing / refmap generation.
+    compileOnly 'org.spongepowered:mixin:0.8.5'
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
 
 test {
     useJUnitPlatform()
 }
 
+// Mixin refmap generation and config registration: ability_core.mixins.json
+// ships empty today, but it is declared on both loader lines so a future
+// mixin applies identically - the neoforge line declares it through its
+// mods.toml [[mixins]] entry, this is forge's declaration path (the jar
+// manifest's MixinConfigs covers production builds).
+mixin {
+    add sourceSets.main, "ability_core.refmap.json"
+    config "ability_core.mixins.json"
+}
+
 // --- GameTest harness -------------------------------------------------------
 
-// Grade the run on the log summary, not the exit code: the GameTestServer prints
-// "All N required tests passed :)" when every required test succeeds. Keep
-// expectedTests in sync with the @GameTest methods in src/gametest.
+// Stage the structure fixtures where vanilla looks for them: the gametest
+// template fallback reads <gameDir>/gameteststructures/<name>.snbt
+// (StructureUtils), and the gametest source set's datapack roots are not
+// reliably part of the server's structure manager under ForgeGradle dev runs.
+tasks.register('prepareGametestStructures', Sync) {
+    from 'src/gametest/gameteststructures'
+    into 'run/gameteststructures'
+}
+
+// Grade the run on the log summary, not the exit code: the task's exit code
+// is not a reliable signal. Keep expectedTests in sync with the @GameTest
+// methods in src/gametest.
 tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+    dependsOn 'prepareGametestStructures'
+
+    // Keep the world, drop only this line's residue: the gametest flips
+    // MASTERY_CAP_MODES through the server config (and restores it only if
+    // the test finishes), so a stale value from a prior run breaks the next
+    // run's defaults; leftover fixture entities from a prior run can overlap
+    // the new grid. The world seed (and the structure chunks vanilla
+    // force-loads) persist, so local reruns keep the same grid position
+    // instead of gambling on a new random one each time. CI always starts
+    // from a fresh world.
+    doFirst {
+        delete 'run/world/serverconfig/ability_core-server.toml'
+        delete 'run/world/entities'
+    }
+
+    // Vanilla places test structures at a random far position and a test only
+    // starts once every structure chunk is entity-ticking; on a first run at
+    // an unlucky position that can stall forever (chunk-gated tests never
+    // reach their timeout). Fail fast instead of hanging for hours - rerun
+    // with a fresh world (delete run/world) to roll a new position.
+    timeout = java.time.Duration.ofMinutes(10)
+
     def expectedTests = 12
     doLast {
         def log = file('run/logs/latest.log')
@@ -154,6 +222,17 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
     }
 }
 
+// The published jar must be the reobfuscated one consumers install, not the
+// dev jar, so the publication points at the jar task and reobfJar rewrites it
+// in place first. MixinConfigs declares the mixin config for production
+// builds (dev runs get it from the mixin block above).
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes(['MixinConfigs': 'ability_core.mixins.json'])
+    }
+    finalizedBy 'reobfJar'
+}
+
 // --- Publishing -------------------------------------------------------------
 
 // Every repo in the org publishes its artifact to the org's GitHub Packages
@@ -165,7 +244,7 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
 publishing {
     publications {
         register('mavenJava', MavenPublication) {
-            from components.java
+            artifact jar
             artifactId = mod_id
             // Maven coordinates mirror the release tag shape, per the
             // coordinate ruling (neoforge-mod-template #126): both loader
@@ -209,11 +288,21 @@ publishing {
 spotbugs {
     effort = com.github.spotbugs.snom.Effort.MAX
     // Shared EI_EXPOSE_REP/EI_EXPOSE_REP2 exclusions; scope rule in the file.
-    excludeFilter = file('config/spotbugs-exclude.xml')}
+    excludeFilter = file('config/spotbugs-exclude.xml')
+}
 
 spotbugsTest {
     enabled = false
 }
+
+spotbugsMain {
+    // HTML report into build/reports/spotbugs for the CI artifact upload.
+    reports {
+        html.required = true
+        xml.required = false
+    }
+}
+
 checkstyle {
     toolVersion = '10.21.0'
     configFile = file('config/checkstyle/checkstyle.xml')
@@ -224,14 +313,6 @@ tasks.withType(Checkstyle).configureEach {
     reports {
         html.required = true
         xml.required = true
-    }
-}
-
-spotbugsMain {
-    // HTML report into build/reports/spotbugs for the CI artifact upload.
-    reports {
-        html.required = true
-        xml.required = false
     }
 }
 

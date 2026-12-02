@@ -50,11 +50,11 @@ import org.junit.jupiter.api.Test;
 class TargetValidationStepTest {
 
     private static final ResourceLocation ANY_KIND =
-            ResourceLocation.fromNamespaceAndPath("tensura", "any_kind");
+            new ResourceLocation("tensura", "any_kind");
     private static final ResourceLocation BLOCK_ONLY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "block_only");
+            new ResourceLocation("tensura", "block_only");
     private static final ResourceLocation UNKNOWN =
-            ResourceLocation.fromNamespaceAndPath("tensura", "unknown");
+            new ResourceLocation("tensura", "unknown");
 
     private ActivationHandlerRegistry handlers;
     private ActivationPipeline pipeline;
@@ -103,7 +103,7 @@ class TargetValidationStepTest {
     private static AbilityDefinition definition(Map<String, String> data) {
         return new AbilityDefinition(
                 "tensura.skill.targeted", null,
-                ResourceLocation.fromNamespaceAndPath("tensura", "skill"),
+                new ResourceLocation("tensura", "skill"),
                 ActivationType.INSTANT, List.of(), ConsumptionStrategies.ALL,
                 AmountResolvers.STATIC, Set.of(), data);
     }
@@ -190,7 +190,7 @@ class TargetValidationStepTest {
     void selfOnlyAbilityRefusesAnEntityContext() {
         // AC3: a definition declaring accepted_targets=self behaves per its
         // declared kinds when the request carries an ENTITY context.
-        ResourceLocation selfOnly = ResourceLocation.fromNamespaceAndPath("tensura", "self_only");
+        ResourceLocation selfOnly = new ResourceLocation("tensura", "self_only");
         Registry.register(AbilityRegistries.registry(), selfOnly, definition(
                 Map.of(TargetValidationStep.ACCEPTED_TARGETS_KEY, "self")));
         handlers.register(selfOnly, (req, player) -> ActivationResult.ACTED);
@@ -218,7 +218,7 @@ class TargetValidationStepTest {
     void allFiveContextKindsRoundTripToTheProvider() {
         // AC1: request -> resolution -> provider mapping for every kind; the
         // mock adapter records what it actually received, unchanged.
-        ResourceLocation mapped = ResourceLocation.fromNamespaceAndPath("tensura", "mapped");
+        ResourceLocation mapped = new ResourceLocation("tensura", "mapped");
         Registry.register(AbilityRegistries.registry(), mapped, definition(Map.of()));
         List<TargetContext> seen = new ArrayList<>();
         handlers.register(mapped, (req, player) -> {
@@ -243,9 +243,9 @@ class TargetValidationStepTest {
         // AC2 unit half: REFUSED_INVALID_TARGET precedes RESOURCE, so an armed
         // provider check and consumer charge both stay silent; the control run below proves
         // the arm was live rather than vacuous.
-        ResourceLocation paid = ResourceLocation.fromNamespaceAndPath("tensura", "paid_targeted");
+        ResourceLocation paid = new ResourceLocation("tensura", "paid_targeted");
         Registry.register(AbilityRegistries.registry(), paid, new AbilityDefinition(
-                "tensura.skill.paid", null, ResourceLocation.fromNamespaceAndPath("tensura", "skill"),
+                "tensura.skill.paid", null, new ResourceLocation("tensura", "skill"),
                 ActivationType.INSTANT, List.of(new ResourceCost(ResourceConsumersDeclarations.RESOURCE, 10.0)),
                 ConsumptionStrategies.ALL, AmountResolvers.STATIC, Set.of(), Map.of()));
         handlers.register(paid, (req, player) -> ActivationResult.ACTED, ChargingModel.EXTERNAL);

@@ -3,15 +3,12 @@ package org.bitwisemadness.abilitycore.sync;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import java.util.function.Supplier;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
-import org.bitwisemadness.abilitycore.AbilityCore;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.network.NetworkEvent;
 import org.bitwisemadness.abilitycore.api.MasteryAxis;
 import org.bitwisemadness.abilitycore.api.MasteryEffects;
 import org.bitwisemadness.abilitycore.api.MasterySpec;
@@ -36,8 +33,7 @@ import org.jetbrains.annotations.Nullable;
  * @param targetPlayer the queried player's UUID as echoed
  * @param entries      the stored targets (unmodifiable)
  */
-public record MasteryQueryResponse(String targetPlayer, List<Entry> entries)
-        implements CustomPacketPayload {
+public record MasteryQueryResponse(String targetPlayer, List<Entry> entries) {
 
     /**
      * One stored target's snapshot.
@@ -76,74 +72,62 @@ public record MasteryQueryResponse(String targetPlayer, List<Entry> entries)
     public record Bonus(String axis, double multiplier, double masteryBonus) {
     }
 
-    public static final Type<MasteryQueryResponse> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(AbilityCore.MOD_ID, "mastery_query_response"));
-
     /** Wire bound: entries are distinct targets, never near this many. */
     private static final int MAX_ENTRIES = 4096;
 
     /** Wire bound: one bonus per declared axis (four exist today). */
     private static final int MAX_BONUSES = 16;
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, MasteryQueryResponse> STREAM_CODEC =
-            new StreamCodec<>() {
-                @Override
-                public void encode(RegistryFriendlyByteBuf buf, MasteryQueryResponse value) {
-                    ByteBufCodecs.STRING_UTF8.encode(buf, value.targetPlayer());
-                    buf.writeVarInt(value.entries().size());
-                    for (Entry entry : value.entries()) {
-                        ByteBufCodecs.STRING_UTF8.encode(buf, entry.kind());
-                        ByteBufCodecs.STRING_UTF8.encode(buf, entry.id());
-                        ByteBufCodecs.DOUBLE.encode(buf, entry.xp());
-                        buf.writeVarInt(entry.level());
-                        ByteBufCodecs.DOUBLE.encode(buf, entry.progress());
-                        buf.writeVarInt(entry.bonuses().size());
-                        for (Bonus bonus : entry.bonuses()) {
-                            ByteBufCodecs.STRING_UTF8.encode(buf, bonus.axis());
-                            ByteBufCodecs.DOUBLE.encode(buf, bonus.multiplier());
-                            ByteBufCodecs.DOUBLE.encode(buf, bonus.masteryBonus());
-                        }
-                    }
-                }
+    /** Writes the wire form: nested lists with their bounds on read. */
+    public void encode(FriendlyByteBuf buffer) {
+        buffer.writeUtf(targetPlayer);
+        buffer.writeVarInt(entries.size());
+        for (Entry entry : entries) {
+            buffer.writeUtf(entry.kind());
+            buffer.writeUtf(entry.id());
+            buffer.writeDouble(entry.xp());
+            buffer.writeVarInt(entry.level());
+            buffer.writeDouble(entry.progress());
+            buffer.writeVarInt(entry.bonuses().size());
+            for (Bonus bonus : entry.bonuses()) {
+                buffer.writeUtf(bonus.axis());
+                buffer.writeDouble(bonus.multiplier());
+                buffer.writeDouble(bonus.masteryBonus());
+            }
+        }
+    }
 
-                @Override
-                public MasteryQueryResponse decode(RegistryFriendlyByteBuf buf) {
-                    String targetPlayer = ByteBufCodecs.STRING_UTF8.decode(buf);
-                    int count = buf.readVarInt();
-                    if (count < 0 || count > MAX_ENTRIES) {
-                        throw new IllegalArgumentException(
-                                "mastery query response entry count out of range: " + count);
-                    }
-                    List<Entry> entries = new ArrayList<>(count);
-                    for (int i = 0; i < count; i++) {
-                        String kind = ByteBufCodecs.STRING_UTF8.decode(buf);
-                        String id = ByteBufCodecs.STRING_UTF8.decode(buf);
-                        double xp = ByteBufCodecs.DOUBLE.decode(buf);
-                        int level = buf.readVarInt();
-                        double progress = ByteBufCodecs.DOUBLE.decode(buf);
-                        int bonusCount = buf.readVarInt();
-                        if (bonusCount < 0 || bonusCount > MAX_BONUSES) {
-                            throw new IllegalArgumentException(
-                                    "mastery query response bonus count out of range: "
-                                            + bonusCount);
-                        }
-                        List<Bonus> bonuses = new ArrayList<>(bonusCount);
-                        for (int j = 0; j < bonusCount; j++) {
-                            String axis = ByteBufCodecs.STRING_UTF8.decode(buf);
-                            double multiplier = ByteBufCodecs.DOUBLE.decode(buf);
-                            double masteryBonus = ByteBufCodecs.DOUBLE.decode(buf);
-                            bonuses.add(new Bonus(axis, multiplier, masteryBonus));
-                        }
-                        entries.add(new Entry(kind, id, xp, level, progress,
-                                List.copyOf(bonuses)));
-                    }
-                    return new MasteryQueryResponse(targetPlayer, List.copyOf(entries));
-                }
-            };
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    /** Reads what {@link #encode} wrote; every count is bounded. */
+    public static MasteryQueryResponse decode(FriendlyByteBuf buffer) {
+        String targetPlayer = buffer.readUtf();
+        int count = buffer.readVarInt();
+        if (count < 0 || count > MAX_ENTRIES) {
+            throw new IllegalArgumentException(
+                    "mastery query response entry count out of range: " + count);
+        }
+        List<Entry> entries = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            String kind = buffer.readUtf();
+            String id = buffer.readUtf();
+            double xp = buffer.readDouble();
+            int level = buffer.readVarInt();
+            double progress = buffer.readDouble();
+            int bonusCount = buffer.readVarInt();
+            if (bonusCount < 0 || bonusCount > MAX_BONUSES) {
+                throw new IllegalArgumentException(
+                        "mastery query response bonus count out of range: " + bonusCount);
+            }
+            List<Bonus> bonuses = new ArrayList<>(bonusCount);
+            for (int j = 0; j < bonusCount; j++) {
+                String axis = buffer.readUtf();
+                double multiplier = buffer.readDouble();
+                double masteryBonus = buffer.readDouble();
+                bonuses.add(new Bonus(axis, multiplier, masteryBonus));
+            }
+            entries.add(new Entry(kind, id, xp, level, progress,
+                    List.copyOf(bonuses)));
+        }
+        return new MasteryQueryResponse(targetPlayer, List.copyOf(entries));
     }
 
     /**
@@ -214,7 +198,9 @@ public record MasteryQueryResponse(String targetPlayer, List<Entry> entries)
     }
 
     /** Client-side: hand the arrived snapshot to listeners (display code). */
-    public static void handle(MasteryQueryResponse payload, IPayloadContext context) {
-        context.enqueueWork(() -> NeoForge.EVENT_BUS.post(new MasteryQueryAnsweredEvent(payload)));
+    public static void handle(MasteryQueryResponse payload,
+            Supplier<NetworkEvent.Context> context) {
+        // consumerMainThread already runs this on the client thread.
+        MinecraftForge.EVENT_BUS.post(new MasteryQueryAnsweredEvent(payload));
     }
 }

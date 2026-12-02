@@ -13,9 +13,9 @@ import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import org.bitwisemadness.abilitycore.AbilityCore;
 import org.bitwisemadness.abilitycore.api.MasteryDeclarations;
 import org.bitwisemadness.abilitycore.api.MasterySpec;
@@ -36,7 +36,7 @@ import org.bitwisemadness.abilitycore.mastery.MasteryOverlays;
  * wraps, and the fixture calls them directly (a mock player never
  * resolves through {@code EntityArgument}).
  */
-@EventBusSubscriber(modid = AbilityCore.MOD_ID)
+@Mod.EventBusSubscriber(modid = AbilityCore.MOD_ID)
 public final class MasteryCommand {
 
     private MasteryCommand() {

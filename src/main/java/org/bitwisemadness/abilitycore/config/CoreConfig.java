@@ -2,7 +2,7 @@ package org.bitwisemadness.abilitycore.config;
 
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 import org.bitwisemadness.abilitycore.api.MasteryExclusions;
 
 /**
@@ -27,7 +27,7 @@ import org.bitwisemadness.abilitycore.api.MasteryExclusions;
  * copy) client-side. Registering it from the common constructor is the
  * documented idiom: CLIENT specs simply never load on a dedicated server.</p>
  *
- * <p>Values are read <b>live</b> through {@link ModConfigSpec.ConfigValue#get()}
+ * <p>Values are read <b>live</b> through {@link ForgeConfigSpec.ConfigValue#get()}
  * on every use - never cached - so a reload needs no re-derivation for core's
  * readers ({@code docs/config.md}, reload section). Reads go through
  * {@link ConfigDiagnostics#readOrDefault}, so an unreadable value falls back
@@ -159,17 +159,17 @@ public final class CoreConfig {
         HIDDEN
     }
 
-    private static final ModConfigSpec.Builder SERVER = new ModConfigSpec.Builder();
-    private static final ModConfigSpec.Builder CLIENT = new ModConfigSpec.Builder();
+    private static final ForgeConfigSpec.Builder SERVER = new ForgeConfigSpec.Builder();
+    private static final ForgeConfigSpec.Builder CLIENT = new ForgeConfigSpec.Builder();
 
     /** How eligibility refusals reach the debug log (server-set, synced). */
-    public static final ModConfigSpec.EnumValue<RefusalLogMode> REFUSAL_LOG =
+    public static final ForgeConfigSpec.EnumValue<RefusalLogMode> REFUSAL_LOG =
             SERVER.comment("Eligibility refusal debug logging: once-per-key suppresses repeats "
                             + "(default), every logs each refusal, off logs none.")
                     .defineEnum(REFUSAL_LOG_KEY, RefusalLogMode.ONCE_PER_KEY);
 
     /** Client preference: surface diagnostics notices to the player. */
-    public static final ModConfigSpec.BooleanValue PLAYER_NOTICES =
+    public static final ForgeConfigSpec.BooleanValue PLAYER_NOTICES =
             CLIENT.comment("Show diagnostics notices (e.g. an invalid config value) in-game. "
                             + "Client preference only - never feeds a server decision.")
                     .define(PLAYER_NOTICES_KEY, true);
@@ -177,55 +177,55 @@ public final class CoreConfig {
     // --- gameplay policy (server, auto-synced) ---
 
     /** Whether a health-priced ability may kill its caster (default yes). */
-    public static final ModConfigSpec.BooleanValue HEALTH_COSTS_CAN_KILL =
+    public static final ForgeConfigSpec.BooleanValue HEALTH_COSTS_CAN_KILL =
             SERVER.comment("Whether a health cost may reduce the caster to 0 and kill them. "
                             + "Off = a payment that would reach 0 is refused as unaffordable "
                             + "instead; nothing is charged, nothing partial.")
                     .define(HEALTH_COSTS_CAN_KILL_KEY, true);
 
     /** Resource ids whose costs fail closed everywhere (pack-wide ban). */
-    public static final ModConfigSpec.ConfigValue<List<? extends String>> DISABLED_RESOURCES =
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> DISABLED_RESOURCES =
             SERVER.comment("Resource ids whose costs are refused everywhere, as if no provider "
                             + "had declared them (fail-closed, 'no provider'). Empty = none.")
                     .defineListAllowEmpty(DISABLED_RESOURCES_KEY, List.of(),
                             value -> value instanceof String text && !text.isBlank());
 
     /** Rounding applied to fractional costs on integral pools. */
-    public static final ModConfigSpec.EnumValue<RoundingMode> INTEGRAL_COST_ROUNDING =
+    public static final ForgeConfigSpec.EnumValue<RoundingMode> INTEGRAL_COST_ROUNDING =
             SERVER.comment("How a fractional cost rounds against an integral pool (hunger, XP): "
                             + "ceil never under-charges (default), floor never over-charges, "
                             + "nearest rounds to the closest unit.")
                     .defineEnum(INTEGRAL_COST_ROUNDING_KEY, RoundingMode.CEIL);
 
     /** Whether core-tracked cooldowns survive a rejoin or restart. */
-    public static final ModConfigSpec.BooleanValue PERSIST_EXTERNAL_COOLDOWNS =
+    public static final ForgeConfigSpec.BooleanValue PERSIST_EXTERNAL_COOLDOWNS =
             SERVER.comment("Persist core-tracked (EXTERNAL) cooldowns on the player, so "
                             + "rejoining or restarting a world does not reset them. Off = "
                             + "in-memory only (the shipped behaviour).")
                     .define(PERSIST_EXTERNAL_COOLDOWNS_KEY, false);
 
     /** Menu listing rule for abilities with no declared visibility handler. */
-    public static final ModConfigSpec.EnumValue<UndeclaredVisibility> UNDECLARED_ABILITIES =
+    public static final ForgeConfigSpec.EnumValue<UndeclaredVisibility> UNDECLARED_ABILITIES =
             SERVER.comment("Whether the ability menu lists an ability that declared no "
                             + "visibility rule: visible keeps the never-guess default, hidden "
                             + "lets a pack keep provider-bar-exclusive abilities out.")
                     .defineEnum(UNDECLARED_ABILITIES_KEY, UndeclaredVisibility.VISIBLE);
 
     /** The largest client-proposed area radius the server accepts. */
-    public static final ModConfigSpec.DoubleValue MAX_AREA_RADIUS =
+    public static final ForgeConfigSpec.DoubleValue MAX_AREA_RADIUS =
             SERVER.comment("The largest area-target radius a client may propose (blocks). A "
                             + "larger hint is refused as an invalid target; the spec's own "
                             + "range is the hard ceiling no value can exceed.")
                     .defineInRange(MAX_AREA_RADIUS_KEY, 64.0, 1.0, 4096.0);
 
     /** Activations one player may send per second (0 = unlimited). */
-    public static final ModConfigSpec.IntValue ACTIVATION_RATE =
+    public static final ForgeConfigSpec.IntValue ACTIVATION_RATE =
             SERVER.comment("Activation requests one player may send per second (0 = unlimited). "
                             + "Over the ceiling the extra payloads are dropped.")
                     .defineInRange(ACTIVATION_RATE_KEY, 0, 0, 1000);
 
     /** How malformed activation payloads reach the debug log. */
-    public static final ModConfigSpec.EnumValue<RefusalLogMode> MALFORMED_PAYLOAD_LOG =
+    public static final ForgeConfigSpec.EnumValue<RefusalLogMode> MALFORMED_PAYLOAD_LOG =
             SERVER.comment("Malformed activation payload logging (unknown id, bad source, "
                             + "unparseable target): once-per-key suppresses repeats (default), "
                             + "every logs each one, off logs none.")
@@ -234,86 +234,86 @@ public final class CoreConfig {
     // --- mastery / experience policy (REQ-CORE-12, read live) ---
 
     /** The mastery system master switch (default on; off = fully inert). */
-    public static final ModConfigSpec.BooleanValue MASTERY_ENABLED =
+    public static final ForgeConfigSpec.BooleanValue MASTERY_ENABLED =
             SERVER.comment("Master switch for the experience/mastery system (REQ-CORE-12). "
                             + "Off = no awards, no storage writes, every effect multiplier 1.0.")
                     .define(MASTERY_ENABLED_KEY, true);
 
     /** Global multiplier on every routed XP grant (awardTo stays literal). */
-    public static final ModConfigSpec.DoubleValue MASTERY_GAIN_MULTIPLIER =
+    public static final ForgeConfigSpec.DoubleValue MASTERY_GAIN_MULTIPLIER =
             SERVER.comment("Global multiplier applied to every share-routed XP award "
                             + "(direct awardTo grants stay literal). 0 disables routed gains "
                             + "without disabling effects.")
                     .defineInRange(MASTERY_GAIN_MULTIPLIER_KEY, 1.0, 0.0, 100.0);
 
     /** XP for the first level step (the config fallback curve). */
-    public static final ModConfigSpec.DoubleValue MASTERY_CURVE_BASE =
+    public static final ForgeConfigSpec.DoubleValue MASTERY_CURVE_BASE =
             SERVER.comment("XP required for the first level step; later steps cost "
                             + "base x growth^n (datapack level tables override this formula).")
                     .defineInRange(MASTERY_CURVE_BASE_KEY, 100.0, 1.0, 1.0e9);
 
     /** Per-step growth of the XP curve (1 = linear). */
-    public static final ModConfigSpec.DoubleValue MASTERY_CURVE_GROWTH =
+    public static final ForgeConfigSpec.DoubleValue MASTERY_CURVE_GROWTH =
             SERVER.comment("Growth factor between level steps: 1 = flat steps (default "
                             + "curve shape is linear), above 1 = each level costs more.")
                     .defineInRange(MASTERY_CURVE_GROWTH_KEY, 1.15, 1.0, 10.0);
 
     /** The COST effect's approach rate toward its asymptote. */
-    public static final ModConfigSpec.DoubleValue MASTERY_COST_PER_LEVEL =
+    public static final ForgeConfigSpec.DoubleValue MASTERY_COST_PER_LEVEL =
             SERVER.comment("Default COST effect's approach rate: the reduction reaches "
                             + "maxCostReduction as max x (1 - e^(-rate x level)) - "
                             + "asymptotic, never crossing it as the level grows.")
                     .defineInRange(MASTERY_COST_PER_LEVEL_KEY, 0.005, 0.0, 1.0);
 
     /** The cost-reduction asymptote (always < 1 so a cost never hits 0). */
-    public static final ModConfigSpec.DoubleValue MASTERY_MAX_COST =
+    public static final ForgeConfigSpec.DoubleValue MASTERY_MAX_COST =
             SERVER.comment("The cost-reduction ASYMPTOTE (the owner's X): the reduction "
                             + "nears but never reaches it (0.25 = a cost never drops "
                             + "below 75% of its nominal amount).")
                     .defineInRange(MASTERY_MAX_COST_KEY, 0.25, 0.0, 0.95);
 
     /** The CAST_TIME effect's approach rate toward its asymptote. */
-    public static final ModConfigSpec.DoubleValue MASTERY_TIME_PER_LEVEL =
+    public static final ForgeConfigSpec.DoubleValue MASTERY_TIME_PER_LEVEL =
             SERVER.comment("Default CAST_TIME effect's approach rate: the reduction "
                             + "reaches maxCastTimeReduction as max x (1 - e^(-rate x "
                             + "level)) - asymptotic, never crossing it.")
                     .defineInRange(MASTERY_TIME_PER_LEVEL_KEY, 0.005, 0.0, 1.0);
 
     /** The cast-time-reduction asymptote (the owner's Z). */
-    public static final ModConfigSpec.DoubleValue MASTERY_MAX_TIME =
+    public static final ForgeConfigSpec.DoubleValue MASTERY_MAX_TIME =
             SERVER.comment("The cast-time-reduction ASYMPTOTE (the owner's Z): nears but "
                             + "never reaches it (0.25 = a cast never drops below 75% of "
                             + "its nominal time).")
                     .defineInRange(MASTERY_MAX_TIME_KEY, 0.25, 0.0, 0.95);
 
     /** The POWER effect's approach rate toward its asymptote. */
-    public static final ModConfigSpec.DoubleValue MASTERY_POWER_PER_LEVEL =
+    public static final ForgeConfigSpec.DoubleValue MASTERY_POWER_PER_LEVEL =
             SERVER.comment("Default POWER effect's approach rate: the bonus reaches "
                             + "maxPowerIncrease as max x (1 - e^(-rate x level)) - "
                             + "asymptotic, never crossing it.")
                     .defineInRange(MASTERY_POWER_PER_LEVEL_KEY, 0.01, 0.0, 10.0);
 
     /** The power-bonus asymptote (the owner's Y). */
-    public static final ModConfigSpec.DoubleValue MASTERY_MAX_POWER =
+    public static final ForgeConfigSpec.DoubleValue MASTERY_MAX_POWER =
             SERVER.comment("The power-bonus ASYMPTOTE (the owner's Y): nears but never "
                             + "reaches it (0.5 = at most +50%, approached forever).")
                     .defineInRange(MASTERY_MAX_POWER_KEY, 0.5, 0.0, 1000.0);
 
     /** The DURATION effect's approach rate toward its asymptote. */
-    public static final ModConfigSpec.DoubleValue MASTERY_DURATION_PER_LEVEL =
+    public static final ForgeConfigSpec.DoubleValue MASTERY_DURATION_PER_LEVEL =
             SERVER.comment("Default DURATION effect's approach rate: the bonus reaches "
                             + "maxDurationIncrease as max x (1 - e^(-rate x level)) - "
                             + "asymptotic, never crossing it.")
                     .defineInRange(MASTERY_DURATION_PER_LEVEL_KEY, 0.01, 0.0, 10.0);
 
     /** The duration-bonus asymptote (the owner's A). */
-    public static final ModConfigSpec.DoubleValue MASTERY_MAX_DURATION =
+    public static final ForgeConfigSpec.DoubleValue MASTERY_MAX_DURATION =
             SERVER.comment("The duration-bonus ASYMPTOTE (the owner's A): nears but never "
                             + "reaches it (0.5 = at most +50%, approached forever).")
                     .defineInRange(MASTERY_MAX_DURATION_KEY, 0.5, 0.0, 1000.0);
 
     /** The RANGE effect's approach rate toward its asymptote. */
-    public static final ModConfigSpec.DoubleValue MASTERY_RANGE_PER_LEVEL =
+    public static final ForgeConfigSpec.DoubleValue MASTERY_RANGE_PER_LEVEL =
             SERVER.comment("Default RANGE effect's approach rate: the bonus reaches "
                             + "maxRangeIncrease as max x (1 - e^(-rate x level)) - "
                             + "0.05 sits at ~99% of the cap by level 100 (the owner's "
@@ -321,13 +321,13 @@ public final class CoreConfig {
                     .defineInRange(MASTERY_RANGE_PER_LEVEL_KEY, 0.05, 0.0, 10.0);
 
     /** The range-bonus asymptote (the owner's 25%). */
-    public static final ModConfigSpec.DoubleValue MASTERY_MAX_RANGE =
+    public static final ForgeConfigSpec.DoubleValue MASTERY_MAX_RANGE =
             SERVER.comment("The range-bonus ASYMPTOTE (the owner's 25%): nears but never "
                             + "reaches it (0.25 = at most +25%, approached forever).")
                     .defineInRange(MASTERY_MAX_RANGE_KEY, 0.25, 0.0, 1000.0);
 
     /** Per-integration cap modes: {@code namespace=soft|hard} entries, {@code *} the default. */
-    public static final ModConfigSpec.ConfigValue<List<? extends String>> MASTERY_CAP_MODES =
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> MASTERY_CAP_MODES =
             SERVER.comment("Per-integration mastery cap modes: entries of "
                             + "'namespace=soft' or 'namespace=hard' (the namespace of the "
                             + "ability's id, e.g. irons_spellbooks=hard); '*' sets the "
@@ -338,13 +338,13 @@ public final class CoreConfig {
                                     && (entry.endsWith("=soft") || entry.endsWith("=hard")));
 
     /** The XP factor for SOFT-mode gains at/above the cap (0.5 = half). */
-    public static final ModConfigSpec.DoubleValue MASTERY_SOFT_CAP_XP_FACTOR =
+    public static final ForgeConfigSpec.DoubleValue MASTERY_SOFT_CAP_XP_FACTOR =
             SERVER.comment("XP factor applied to gains while an ability sits at or above "
                             + "its cap under SOFT mode (0.5 = half rate beyond the cap).")
                     .defineInRange(MASTERY_SOFT_CAP_XP_FACTOR_KEY, 0.5, 0.0, 1.0);
 
     /** Ability ids excluded from the mastery system (the owner's blacklist). */
-    public static final ModConfigSpec.ConfigValue<List<? extends String>> MASTERY_BLACKLIST =
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> MASTERY_BLACKLIST =
             SERVER.comment("Ability ids excluded from the mastery system "
                             + "(namespace:path, e.g. tensura:flight): a listed id behaves "
                             + "as if never declared - no XP is awarded, effect multipliers "
@@ -354,10 +354,10 @@ public final class CoreConfig {
                             value -> value instanceof String entry && !entry.isBlank());
 
     /** Core's SERVER spec - reference registration for the shared contract. */
-    public static final ModConfigSpec SERVER_SPEC = SERVER.build();
+    public static final ForgeConfigSpec SERVER_SPEC = SERVER.build();
 
     /** Core's CLIENT spec - reference registration for the shared contract. */
-    public static final ModConfigSpec CLIENT_SPEC = CLIENT.build();
+    public static final ForgeConfigSpec CLIENT_SPEC = CLIENT.build();
 
     private CoreConfig() {
     }

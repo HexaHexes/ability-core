@@ -43,12 +43,12 @@ import org.junit.jupiter.api.Test;
  */
 class ActivationPipelineTest {
 
-    private static final ResourceLocation KNOWN = ResourceLocation.fromNamespaceAndPath("tensura", "known");
+    private static final ResourceLocation KNOWN = new ResourceLocation("tensura", "known");
     private static final ResourceLocation EXTERNAL_KNOWN =
-            ResourceLocation.fromNamespaceAndPath("tensura", "external_known");
-    private static final ResourceLocation UNKNOWN = ResourceLocation.fromNamespaceAndPath("tensura", "unknown");
+            new ResourceLocation("tensura", "external_known");
+    private static final ResourceLocation UNKNOWN = new ResourceLocation("tensura", "unknown");
     private static final ResourceLocation COMBO_PAID =
-            ResourceLocation.fromNamespaceAndPath("tensura", "combo_paid");
+            new ResourceLocation("tensura", "combo_paid");
 
     private ActivationHandlerRegistry handlers;
     private ActivationPipeline pipeline;
@@ -84,7 +84,7 @@ class ActivationPipelineTest {
     private static AbilityDefinition def(List<ResourceCost> costs) {
         return new AbilityDefinition(
                 "tensura.skill.known", null,
-                ResourceLocation.fromNamespaceAndPath("tensura", "skill"),
+                new ResourceLocation("tensura", "skill"),
                 ActivationType.INSTANT, costs, ConsumptionStrategies.ALL,
                 AmountResolvers.STATIC, Set.of(), Map.of());
     }

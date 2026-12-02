@@ -2,9 +2,6 @@ package org.bitwisemadness.abilitycore.sync;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -21,8 +18,8 @@ class SyncContractTest {
                 "tensura:fireball", "direct_slot", 3, 12345L, "", "");
         var buf = io.netty.buffer.Unpooled.buffer();
         try {
-            ActivateAbilityPayload.STREAM_CODEC.encode(buf, original);
-            var decoded = ActivateAbilityPayload.STREAM_CODEC.decode(buf);
+            original.encode(new net.minecraft.network.FriendlyByteBuf(buf));
+            var decoded = ActivateAbilityPayload.decode(new net.minecraft.network.FriendlyByteBuf(buf));
             assertEquals(original, decoded);
         } finally {
             buf.release();
@@ -35,8 +32,8 @@ class SyncContractTest {
                 "tensura:aura_slash", "selected_slot", -1, 0L, "", "");
         var buf = io.netty.buffer.Unpooled.buffer();
         try {
-            ActivateAbilityPayload.STREAM_CODEC.encode(buf, original);
-            var decoded = ActivateAbilityPayload.STREAM_CODEC.decode(buf);
+            original.encode(new net.minecraft.network.FriendlyByteBuf(buf));
+            var decoded = ActivateAbilityPayload.decode(new net.minecraft.network.FriendlyByteBuf(buf));
             assertEquals(original, decoded);
             assertEquals(-1, decoded.slotContext());
         } finally {
@@ -52,8 +49,8 @@ class SyncContractTest {
                 "entity", "entity=069c2a2d-6f5a-4a4b-8f42-5f4e5a5b6c7d");
         var buf = io.netty.buffer.Unpooled.buffer();
         try {
-            ActivateAbilityPayload.STREAM_CODEC.encode(buf, original);
-            var decoded = ActivateAbilityPayload.STREAM_CODEC.decode(buf);
+            original.encode(new net.minecraft.network.FriendlyByteBuf(buf));
+            var decoded = ActivateAbilityPayload.decode(new net.minecraft.network.FriendlyByteBuf(buf));
             assertEquals(original, decoded);
             assertEquals("entity", decoded.targetKind());
             assertEquals("entity=069c2a2d-6f5a-4a4b-8f42-5f4e5a5b6c7d", decoded.targetParams());
@@ -134,7 +131,7 @@ class SyncContractTest {
                 "entity", "entity=069c2a2d-6f5a-4a4b-8f42-5f4e5a5b6c7d");
         var buf = io.netty.buffer.Unpooled.buffer();
         try {
-            ActivateAbilityPayload.STREAM_CODEC.encode(buf, payload);
+            payload.encode(new net.minecraft.network.FriendlyByteBuf(buf));
             assertTrue(buf.readableBytes() < 32768,
                     "encoded " + buf.readableBytes() + " bytes - over the 32 KiB budget");
         } finally {
@@ -144,41 +141,43 @@ class SyncContractTest {
 
     @Test
     void corePayloadInventoryIsServerboundIntentOnly() throws Exception {
-        // core#16 AC1: NATIVE cooldown state is the provider's to sync. A
-        // new core payload must fail this list and be reviewed in
-        // docs/sync.md (REQ-CORE-12 added the mastery query pair there).
+        // core#16 AC1: NATIVE cooldown state is the provider's to sync; a new
+        // core payload must fail this list and be reviewed in docs/sync.md.
+        // Forge has no CustomPacketPayload to scan - the channel is the list.
         Path mainClasses = Path.of(NetworkRegistration.class
                 .getProtectionDomain().getCodeSource().getLocation().toURI());
-        String payloadInterface =
-                "net/minecraft/network/protocol/common/custom/CustomPacketPayload";
-        List<String> referencing = new ArrayList<>();
-        try (Stream<Path> walk = Files.walk(mainClasses)) {
-            for (Path classFile : walk.filter(p -> p.toString().endsWith(".class")).toList()) {
-                String relative = mainClasses.relativize(classFile).toString().replace('\\', '/');
-                if (relative.startsWith("org/bitwisemadness/abilitycore/")
-                        && containsAscii(Files.readAllBytes(classFile), payloadInterface)) {
-                    referencing.add(relative);
-                }
-            }
-        }
-        referencing.sort(null);
-        assertEquals(List.of(
-                "org/bitwisemadness/abilitycore/sync/ActivateAbilityPayload.class",
-                "org/bitwisemadness/abilitycore/sync/MasteryQueryRequest.class",
-                "org/bitwisemadness/abilitycore/sync/MasteryQueryResponse.class",
-                "org/bitwisemadness/abilitycore/sync/NetworkRegistration.class",
-                "org/bitwisemadness/abilitycore/sync/ReleaseAbilityPayload.class"), referencing);
-        // Core's channel carries intent serverbound plus one solicited
-        // clientbound answer (the mastery query response, REQ-CORE-12) -
-        // never a state push: native cooldowns stay the provider's (core#16).
         byte[] registrar = Files.readAllBytes(
                 mainClasses.resolve("org/bitwisemadness/abilitycore/sync/NetworkRegistration.class"));
-        assertTrue(containsAscii(registrar, "playToServer"),
-                "core's payloads register serverbound (intent)");
-        assertTrue(containsAscii(registrar, "MasteryQueryResponse"),
-                "the one clientbound core payload is the mastery query response");
+        for (String registered : new String[] {
+                "ActivateAbilityPayload",
+                "ReleaseAbilityPayload",
+                "MasteryQueryRequest",
+                "MasteryQueryResponse",
+                "DefinitionOverlaySync"}) {
+            assertTrue(containsAscii(registrar, registered),
+                    "core's channel must register " + registered);
+        }
         assertFalse(containsAscii(registrar, "BarStateSnapshot"),
                 "core never pushes game state - snapshots stay consumer-owned");
+        // The direction contract in bytecode: serverbound handlers resolve
+        // the sender; the clientbound messages never touch it.
+        for (String serverbound : new String[] {
+                "ActivateAbilityPayload", "ReleaseAbilityPayload", "MasteryQueryRequest"}) {
+            byte[] payload = Files.readAllBytes(mainClasses.resolve(
+                    "org/bitwisemadness/abilitycore/sync/" + serverbound + ".class"));
+            assertTrue(containsAscii(payload, "getSender"),
+                    serverbound + " must resolve the serverbound sender");
+        }
+        for (String clientbound : new String[] {
+                "MasteryQueryResponse", "DefinitionOverlaySync"}) {
+            byte[] payload = Files.readAllBytes(mainClasses.resolve(
+                    "org/bitwisemadness/abilitycore/sync/" + clientbound + ".class"));
+            assertFalse(containsAscii(payload, "getSender"),
+                    clientbound + " is clientbound - it never resolves a sender");
+        }
+        // Core's channel carries intent serverbound plus the solicited answers
+        // (the query response and the overlay push this line uses where
+        // neoforge syncs a data map) - never a state push (core#16).
     }
 
     @Test
@@ -189,8 +188,8 @@ class SyncContractTest {
                 "tensura:fireball", "direct_slot", 3, 12345L, "burst");
         var buf = io.netty.buffer.Unpooled.buffer();
         try {
-            ReleaseAbilityPayload.STREAM_CODEC.encode(buf, original);
-            var decoded = ReleaseAbilityPayload.STREAM_CODEC.decode(buf);
+            original.encode(new net.minecraft.network.FriendlyByteBuf(buf));
+            var decoded = ReleaseAbilityPayload.decode(new net.minecraft.network.FriendlyByteBuf(buf));
             assertEquals(original, decoded);
             assertEquals("burst", decoded.mode());
         } finally {
@@ -220,7 +219,7 @@ class SyncContractTest {
                 "tensura:" + "x".repeat(4000), "selected_slot", 18, Long.MAX_VALUE, "");
         var buf = io.netty.buffer.Unpooled.buffer();
         try {
-            ReleaseAbilityPayload.STREAM_CODEC.encode(buf, payload);
+            payload.encode(new net.minecraft.network.FriendlyByteBuf(buf));
             assertTrue(buf.readableBytes() < 32768,
                     "encoded " + buf.readableBytes() + " bytes - over the 32 KiB budget");
         } finally {

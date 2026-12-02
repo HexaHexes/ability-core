@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
  */
 class EligibilityChainTest {
 
-    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("tensura", "ability");
+    private static final ResourceLocation ID = new ResourceLocation("tensura", "ability");
 
     private EligibilityChain chain;
     private final List<String> trace = new ArrayList<>();

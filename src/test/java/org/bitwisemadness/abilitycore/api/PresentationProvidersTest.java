@@ -19,9 +19,9 @@ import org.junit.jupiter.api.Test;
 class PresentationProvidersTest {
 
     private static final ResourceLocation ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "fireball");
+            new ResourceLocation("tensura", "fireball");
     private static final ResourceLocation OTHER =
-            ResourceLocation.fromNamespaceAndPath("tensura", "heal");
+            new ResourceLocation("tensura", "heal");
 
     @AfterEach
     void isolate() {

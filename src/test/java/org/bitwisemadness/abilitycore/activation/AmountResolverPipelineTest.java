@@ -49,29 +49,29 @@ import org.junit.jupiter.api.Test;
 class AmountResolverPipelineTest {
 
     private static final ResourceLocation PRICED =
-            ResourceLocation.fromNamespaceAndPath("tensura", "priced");
+            new ResourceLocation("tensura", "priced");
     private static final ResourceLocation STATIC_ONE =
-            ResourceLocation.fromNamespaceAndPath("tensura", "static_priced");
+            new ResourceLocation("tensura", "static_priced");
     private static final ResourceLocation WRONG_SIZE =
-            ResourceLocation.fromNamespaceAndPath("tensura", "wrong_size");
+            new ResourceLocation("tensura", "wrong_size");
     private static final ResourceLocation REORDERED =
-            ResourceLocation.fromNamespaceAndPath("tensura", "reordered");
+            new ResourceLocation("tensura", "reordered");
     private static final ResourceLocation NEGATIVE =
-            ResourceLocation.fromNamespaceAndPath("tensura", "negative");
+            new ResourceLocation("tensura", "negative");
     private static final ResourceLocation NAN_AMOUNT =
-            ResourceLocation.fromNamespaceAndPath("tensura", "nan_amount");
+            new ResourceLocation("tensura", "nan_amount");
     private static final ResourceLocation INF_AMOUNT =
-            ResourceLocation.fromNamespaceAndPath("tensura", "infinite_amount");
+            new ResourceLocation("tensura", "infinite_amount");
     private static final ResourceLocation NULL_RESULT =
-            ResourceLocation.fromNamespaceAndPath("tensura", "null_result");
+            new ResourceLocation("tensura", "null_result");
     private static final ResourceLocation THROWING =
-            ResourceLocation.fromNamespaceAndPath("tensura", "throwing");
+            new ResourceLocation("tensura", "throwing");
     private static final ResourceLocation VANISHED =
-            ResourceLocation.fromNamespaceAndPath("tensura", "vanished");
+            new ResourceLocation("tensura", "vanished");
     private static final ResourceLocation COMBO =
-            ResourceLocation.fromNamespaceAndPath("tensura", "combo");
+            new ResourceLocation("tensura", "combo");
     private static final ResourceLocation TARGETED =
-            ResourceLocation.fromNamespaceAndPath("tensura", "targeted");
+            new ResourceLocation("tensura", "targeted");
 
     private static final String RESOURCE = "test:pool";
     private static final String SECOND = "test:second";
@@ -204,7 +204,7 @@ class AmountResolverPipelineTest {
             String resolver) {
         return new AbilityDefinition(
                 "tensura.skill.x", null,
-                ResourceLocation.fromNamespaceAndPath("tensura", "skill"),
+                new ResourceLocation("tensura", "skill"),
                 ActivationType.INSTANT, costs, strategy, resolver, Set.of(), Map.of());
     }
 

@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class ModeContextWireTest {
 
     private static final ResourceLocation ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "fireball");
+            new ResourceLocation("tensura", "fireball");
 
     @Test
     void modeTravelsWithTheRequestAndSurvivesWithers() {
@@ -55,8 +55,8 @@ class ModeContextWireTest {
                 "tensura:fireball", "direct_slot", 3, 12345L, "", "", "area");
         var buf = Unpooled.buffer();
         try {
-            ActivateAbilityPayload.STREAM_CODEC.encode(buf, original);
-            var decoded = ActivateAbilityPayload.STREAM_CODEC.decode(buf);
+            original.encode(new net.minecraft.network.FriendlyByteBuf(buf));
+            var decoded = ActivateAbilityPayload.decode(new net.minecraft.network.FriendlyByteBuf(buf));
             assertEquals(original, decoded);
             assertEquals("area", decoded.mode());
         } finally {
