@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 import org.apache.logging.log4j.Level;
 import org.bitwisemadness.abilitycore.LogCapture;
 import org.junit.jupiter.api.Test;
@@ -29,8 +29,8 @@ class ConfigInspectionTest {
     @TempDir
     Path dir;
 
-    private static ModConfigSpec rangedSpec() {
-        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+    private static ForgeConfigSpec rangedSpec() {
+        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
         builder.push("diagnostics");
         builder.defineInRange("max", 10, 1, 18);
         builder.pop();

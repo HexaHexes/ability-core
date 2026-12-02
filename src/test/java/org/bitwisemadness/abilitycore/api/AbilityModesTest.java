@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class AbilityModesTest {
 
     private static final ResourceLocation ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "fireball");
+            new ResourceLocation("tensura", "fireball");
     private static final AbilityModes.Mode SINGLE =
             new AbilityModes.Mode("single", "tensura.mode.single");
     private static final AbilityModes.Mode AREA =

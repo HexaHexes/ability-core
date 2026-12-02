@@ -1,12 +1,10 @@
 package org.bitwisemadness.abilitycore.sync;
 
 import com.mojang.logging.LogUtils;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import java.util.function.Supplier;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraftforge.network.NetworkEvent;
 import org.bitwisemadness.abilitycore.AbilityCore;
 import org.bitwisemadness.abilitycore.api.ActivationRequest;
 import org.bitwisemadness.abilitycore.config.CoreConfig;
@@ -26,12 +24,13 @@ import org.slf4j.Logger;
  * providers that key holds by mode can use it, providers that resolve
  * holds from their own state (the tensura slice) ignore it.</p>
  *
- * <p>Registered as an <b>additive</b> type on the existing versioned
- * channel (docs/sync.md: additive types do not bump N - the codec is new,
- * nothing existing changed), shares the per-player activation ceiling so
- * releases cannot be spammed past {@code network.activationRatePerSecond},
- * and routes to {@code AbilityCore.PIPELINE.release} - past every policy
- * phase, because a stop is never refused.</p>
+ * <p>Registered as an <b>additive</b> message (id 1) on the existing
+ * versioned channel (docs/sync.md: additive types do not bump N - the
+ * codec is new, nothing existing changed), shares the per-player
+ * activation ceiling so releases cannot be spammed past
+ * {@code network.activationRatePerSecond}, and routes to
+ * {@code AbilityCore.PIPELINE.release} - past every policy phase, because
+ * a stop is never refused.</p>
  *
  * @param abilityId   registry id of the ability to stop
  * @param source      activation source wire name of the original press
@@ -44,31 +43,27 @@ public record ReleaseAbilityPayload(
         String source,
         int slotContext,
         long clientStamp,
-        String mode) implements CustomPacketPayload {
+        String mode) {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    public static final Type<ReleaseAbilityPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(AbilityCore.MOD_ID, "release_ability"));
+    /** Writes the wire form: record order, field for field. */
+    public void encode(FriendlyByteBuf buffer) {
+        buffer.writeUtf(abilityId);
+        buffer.writeUtf(source);
+        buffer.writeVarInt(slotContext);
+        buffer.writeVarLong(clientStamp);
+        buffer.writeUtf(mode);
+    }
 
-    /** Five fields fit StreamCodec.composite's overload family. */
-    public static final StreamCodec<ByteBuf, ReleaseAbilityPayload> STREAM_CODEC =
-            StreamCodec.composite(
-                    net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8,
-                    ReleaseAbilityPayload::abilityId,
-                    net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8,
-                    ReleaseAbilityPayload::source,
-                    net.minecraft.network.codec.ByteBufCodecs.VAR_INT,
-                    ReleaseAbilityPayload::slotContext,
-                    net.minecraft.network.codec.ByteBufCodecs.VAR_LONG,
-                    ReleaseAbilityPayload::clientStamp,
-                    net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8,
-                    ReleaseAbilityPayload::mode,
-                    ReleaseAbilityPayload::new);
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    /** Reads what {@link #encode} wrote. */
+    public static ReleaseAbilityPayload decode(FriendlyByteBuf buffer) {
+        return new ReleaseAbilityPayload(
+                buffer.readUtf(),
+                buffer.readUtf(),
+                buffer.readVarInt(),
+                buffer.readVarLong(),
+                buffer.readUtf());
     }
 
     /**
@@ -92,22 +87,25 @@ public record ReleaseAbilityPayload(
      * configured budget counts both directions - a spammer cannot buy
      * extra presses with release noise), and malformed input drops
      * silently under the same {@code diagnostics.malformedPayloadLog}
-     * mode as the activation half.
+     * mode as the activation half. The channel's {@code consumerMainThread}
+     * runs this on the server thread (the neoforge handler's own
+     * {@code context.enqueueWork} is the channel's job here).
      */
-    public static void handle(ReleaseAbilityPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> {
-            if (context.player() instanceof ServerPlayer serverPlayer) {
-                if (!ActivateAbilityPayload.allowActivation(serverPlayer)) {
-                    return; // over the ceiling: dropped, nothing parsed
-                }
-                var request = toRequest(payload);
-                if (request != null) {
-                    AbilityCore.PIPELINE.release(request, serverPlayer);
-                    return;
-                }
-                logMalformed(payload);
-            }
-        });
+    public static void handle(ReleaseAbilityPayload payload,
+            Supplier<NetworkEvent.Context> context) {
+        ServerPlayer serverPlayer = context.get().getSender();
+        if (serverPlayer == null) {
+            return; // serverbound receipt with no sender: nothing to resolve
+        }
+        if (!ActivateAbilityPayload.allowActivation(serverPlayer)) {
+            return; // over the ceiling: dropped, nothing parsed
+        }
+        var request = toRequest(payload);
+        if (request != null) {
+            AbilityCore.PIPELINE.release(request, serverPlayer);
+            return;
+        }
+        logMalformed(payload);
     }
 
     /** The malformed-drop line, same log-mode contract as the press half. */

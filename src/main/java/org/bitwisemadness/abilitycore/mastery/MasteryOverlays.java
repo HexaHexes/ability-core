@@ -1,27 +1,33 @@
 package org.bitwisemadness.abilitycore.mastery;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.mojang.logging.LogUtils;
+import com.mojang.serialization.JsonOps;
+import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.registries.datamaps.DataMapType;
-import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraftforge.event.AddReloadListenerEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import org.bitwisemadness.abilitycore.AbilityCore;
-import org.bitwisemadness.abilitycore.api.AbilityDefinition;
 import org.bitwisemadness.abilitycore.api.MasteryDeclarations;
 import org.bitwisemadness.abilitycore.api.MasterySpec;
-import org.bitwisemadness.abilitycore.registry.AbilityRegistries;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 /**
  * Datapack mastery-spec overlays on the built-in ability registry
- * (REQ-CORE-12) - the data-map twin of {@code DefinitionOverlays}: JSON at
- * {@code data/<ns>/data_maps/ability_core/mastery_spec/<name>.json}, live
- * reads (NeoForge refills the store on datapack {@code /reload}), no
- * listener, no cache.
+ * (REQ-CORE-12) - the twin of {@code DefinitionOverlays}: JSON at
+ * {@code data/<ns>/data_maps/ability_core/mastery_spec.json} (the path
+ * NeoForge's DataMapLoader scans for this type), loaded through a reload
+ * listener on this line - forge 1.20.1 has no registry data maps - and
+ * read live: a datapack {@code /reload} installs fresh values for the next
+ * lookup, no per-read cache.
  *
  * <p>Not synced to clients: awards, effect reads and the query answer all
  * run server-side, and display rides the explicit mastery query payload
@@ -32,19 +38,21 @@ import org.jetbrains.annotations.Nullable;
  * spec that code declared ({@link MasteryDeclarations}); an id without a
  * declaration has no system at all, overlay or not. The test seam
  * {@link #installOverlaysForTests} mirrors
- * {@link AbilityRegistries#installRegistryForTests}.</p>
+ * {@link org.bitwisemadness.abilitycore.registry.AbilityRegistries#installRegistryForTests}.</p>
  */
-@EventBusSubscriber(modid = AbilityCore.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
+@Mod.EventBusSubscriber(modid = AbilityCore.MOD_ID)
 public final class MasteryOverlays {
 
-    /** {@code data/<ns>/data_maps/ability_core/mastery_spec/<name>.json} */
-    public static final ResourceLocation TYPE_ID =
-            ResourceLocation.fromNamespaceAndPath(AbilityCore.MOD_ID, "mastery_spec");
+    /** The file name inside {@code data/<ns>/data_maps/ability_core/abilities/}. */
+    private static final String FILE_NAME = "mastery_spec";
 
-    /** Per-id spec overlays, server-side only (never synced). */
-    public static final DataMapType<AbilityDefinition, MasterySpecOverlay> TYPE =
-            DataMapType.builder(TYPE_ID, AbilityRegistries.ABILITY_REGISTRY_KEY,
-                    MasterySpecOverlay.CODEC).build();
+    /** The folder inside a datapack's {@code data/<ns>/} (neoforge's path). */
+    private static final String FOLDER = "data_maps/ability_core/abilities";
+
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    /** The live map, installed by the reload listener (server-side only). */
+    private static volatile Map<ResourceLocation, MasterySpecOverlay> overlays = Map.of();
 
     @Nullable
     private static volatile Map<ResourceLocation, MasterySpecOverlay> testOverlays;
@@ -53,8 +61,64 @@ public final class MasteryOverlays {
     }
 
     @SubscribeEvent
-    public static void onRegisterDataMapTypes(RegisterDataMapTypesEvent event) {
-        event.register(TYPE);
+    public static void onAddReloadListeners(AddReloadListenerEvent event) {
+        event.addListener(new SimpleJsonResourceReloadListener(new Gson(), FOLDER) {
+            @Override
+            protected void apply(Map<ResourceLocation, JsonElement> files,
+                    ResourceManager resourceManager, ProfilerFiller profiler) {
+                install(files);
+            }
+        });
+    }
+
+    /**
+     * The reload body: every file named {@code mastery_spec} contributes
+     * its values (later files win on conflicts); a file that does not
+     * parse logs and is skipped - the reload never fails.
+     *
+     * @param files vanilla-keyed files from scanDirectory with their JSON
+     */
+    static void install(Map<ResourceLocation, JsonElement> files) {
+        Map<ResourceLocation, MasterySpecOverlay> loaded = new HashMap<>();
+        for (Map.Entry<ResourceLocation, JsonElement> entry : files.entrySet()) {
+            if (!FILE_NAME.equals(entry.getKey().getPath())) {
+                continue;
+            }
+            try {
+                mergeValues(entry.getValue(), loaded);
+            } catch (RuntimeException e) {
+                LOGGER.error("Mastery spec overlay file {} is invalid - ignored: {}",
+                        entry.getKey(), e.getMessage());
+            }
+        }
+        overlays = Map.copyOf(loaded);
+    }
+
+    /**
+     * Parses one file into the accumulating map - the {@code DataMapFile}
+     * record shape NeoForge writes ({@code replace}/{@code values}/
+     * {@code removals}) with a bare id-to-overlay object accepted too (see
+     * {@code DefinitionOverlays}).
+     */
+    private static void mergeValues(JsonElement file,
+            Map<ResourceLocation, MasterySpecOverlay> into) {
+        JsonElement values = file.getAsJsonObject().has("values")
+                ? file.getAsJsonObject().get("values")
+                : file;
+        if (!values.isJsonObject()) {
+            throw new IllegalArgumentException("overlay file must be an object (or carry 'values')");
+        }
+        for (Map.Entry<String, JsonElement> overlay : values.getAsJsonObject().entrySet()) {
+            MasterySpecOverlay parsed = MasterySpecOverlay.CODEC
+                    .parse(JsonOps.INSTANCE, overlay.getValue())
+                    .resultOrPartial(error -> LOGGER.error(
+                            "Mastery spec overlay for '{}' is invalid - skipped: {}",
+                            overlay.getKey(), error))
+                    .orElse(null);
+            if (parsed != null) {
+                into.put(new ResourceLocation(overlay.getKey()), parsed);
+            }
+        }
     }
 
     /**
@@ -67,12 +131,7 @@ public final class MasteryOverlays {
         if (installed != null) {
             return installed.get(abilityId);
         }
-        Registry<AbilityDefinition> registry = AbilityRegistries.registry();
-        if (registry == null) {
-            return null;
-        }
-        return registry.getData(TYPE,
-                ResourceKey.create(AbilityRegistries.ABILITY_REGISTRY_KEY, abilityId));
+        return overlays.get(abilityId);
     }
 
     /**
@@ -111,8 +170,8 @@ public final class MasteryOverlays {
 
     /**
      * Test-support: swaps the overlay source wholesale (mirrors
-     * {@link AbilityRegistries#installRegistryForTests}); always reset in
-     * teardown.
+     * {@link org.bitwisemadness.abilitycore.registry.AbilityRegistries#installRegistryForTests});
+     * always reset in teardown.
      */
     @ApiStatus.Internal
     public static void installOverlaysForTests(

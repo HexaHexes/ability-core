@@ -37,9 +37,9 @@ import org.junit.jupiter.api.Test;
 class MasteryLevelsListenerTest {
 
     private static final ResourceLocation TABLE_FILE =
-            ResourceLocation.fromNamespaceAndPath("pack_a", "mastery/levels.json");
+            new ResourceLocation("pack_a", "mastery/levels.json");
     private static final ResourceLocation STRIPPED_ID =
-            ResourceLocation.fromNamespaceAndPath("pack_a", "levels");
+            new ResourceLocation("pack_a", "levels");
 
     @AfterEach
     void isolate() {
@@ -72,16 +72,16 @@ class MasteryLevelsListenerTest {
     void filterAcceptsOnlyTheStrippedTableKey() {
         assertTrue(MasteryLevelsListener.isLevelTable(STRIPPED_ID));
         assertFalse(MasteryLevelsListener.isLevelTable(
-                ResourceLocation.fromNamespaceAndPath("pack_a", "mastery/levels.json")),
+                new ResourceLocation("pack_a", "mastery/levels.json")),
                 "the full file name never reaches the filter - rejecting it is harmless, "
                         + "but the key shape above is the contract");
         assertFalse(MasteryLevelsListener.isLevelTable(
-                ResourceLocation.fromNamespaceAndPath("pack_a", "sub/levels")),
+                new ResourceLocation("pack_a", "sub/levels")),
                 "only the documented path, not nested look-alikes");
         assertFalse(MasteryLevelsListener.isLevelTable(
-                ResourceLocation.fromNamespaceAndPath("pack_a", "levels_extra")));
+                new ResourceLocation("pack_a", "levels_extra")));
         assertFalse(MasteryLevelsListener.isLevelTable(
-                ResourceLocation.fromNamespaceAndPath("pack_b", "mastery/other.json")));
+                new ResourceLocation("pack_b", "mastery/other.json")));
     }
 
     @Test
@@ -100,7 +100,7 @@ class MasteryLevelsListenerTest {
     @Test
     void installSkipsForeignKeysAndBadTables() {
         MasteryLevelsListener.install(Map.of(
-                ResourceLocation.fromNamespaceAndPath("pack_a", "other"),
+                new ResourceLocation("pack_a", "other"),
                 JsonParser.parseString("{ \"levels\": [50, 125] }")));
         assertFalse(MasteryLevels.hasTable(), "a non-table key installs nothing");
 

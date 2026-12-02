@@ -2,9 +2,9 @@ package org.bitwisemadness.abilitycore.sync;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import org.bitwisemadness.abilitycore.api.CooldownOwners;
 import org.slf4j.Logger;
 
@@ -19,7 +19,7 @@ import org.slf4j.Logger;
  * <p>Dedicated-server safety: this class contains no client-only references;
  * the event is fired server-side and consumed by whatever is listening.</p>
  */
-@EventBusSubscriber(modid = "ability_core")
+@Mod.EventBusSubscriber(modid = "ability_core")
 public final class SyncEventWiring {
 
     private static final Logger LOGGER = LogUtils.getLogger();

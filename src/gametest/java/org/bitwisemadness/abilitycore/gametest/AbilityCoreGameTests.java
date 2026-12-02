@@ -3,14 +3,13 @@ package org.bitwisemadness.abilitycore.gametest;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import org.bitwisemadness.abilitycore.AbilityCore;
 import org.bitwisemadness.abilitycore.registry.AbilityRegistries;
 
@@ -68,7 +67,7 @@ public final class AbilityCoreGameTests {
         var pipeline = new org.bitwisemadness.abilitycore.activation.ActivationPipeline(
                 new org.bitwisemadness.abilitycore.activation.ActivationHandlerRegistry());
         var request = org.bitwisemadness.abilitycore.api.ActivationRequest.of(
-                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tensura", "definitely_not_registered"),
+                new net.minecraft.resources.ResourceLocation("tensura", "definitely_not_registered"),
                 org.bitwisemadness.abilitycore.api.ActivationSource.DIRECT_SLOT);
         // player is legitimately absent: no step may execute before the RESOLVE refusal
         var result = pipeline.run(request, null);
@@ -85,7 +84,7 @@ public final class AbilityCoreGameTests {
      */
     @GameTest(template = "empty")
     public static void external_cooldown_gate_is_registered(GameTestHelper helper) throws GameTestAssertException {
-        var cooldownId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+        var cooldownId = new net.minecraft.resources.ResourceLocation(
                 AbilityCore.MOD_ID, "gametest_cooled");
         // RESOLVE runs before COOLDOWN: the id must be registered - install a
         // fixture registry (test-support API), then restore the real one.
@@ -94,7 +93,7 @@ public final class AbilityCoreGameTests {
                 AbilityRegistries.ABILITY_REGISTRY_KEY, com.mojang.serialization.Lifecycle.stable(), false);
         Registry.register(fixture, cooldownId, new org.bitwisemadness.abilitycore.api.AbilityDefinition(
                 "tensura.skill.gametest_cooled", null,
-                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tensura", "skill"),
+                new net.minecraft.resources.ResourceLocation("tensura", "skill"),
                 org.bitwisemadness.abilitycore.api.ActivationType.INSTANT, List.of(),
                 org.bitwisemadness.abilitycore.api.ConsumptionStrategies.ALL,
                 org.bitwisemadness.abilitycore.api.AmountResolvers.STATIC, Set.of(), Map.of()));
@@ -139,7 +138,7 @@ public final class AbilityCoreGameTests {
     @GameTest(template = "empty")
     public static void mode_change_intent_round_trip(GameTestHelper helper)
             throws GameTestAssertException {
-        var modeId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+        var modeId = new net.minecraft.resources.ResourceLocation(
                 AbilityCore.MOD_ID, "gametest_modechange");
         var intent = new org.bitwisemadness.abilitycore.api.ModeChangeRequest(modeId,
                 org.bitwisemadness.abilitycore.api.ActivationRequest.NO_SLOT);
@@ -178,9 +177,9 @@ public final class AbilityCoreGameTests {
     @GameTest(template = "empty")
     public static void mastery_awards_and_discounts_the_charge(GameTestHelper helper)
             throws GameTestAssertException {
-        var abilityId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+        var abilityId = new net.minecraft.resources.ResourceLocation(
                 AbilityCore.MOD_ID, "gametest_mastery");
-        var tree = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+        var tree = new net.minecraft.resources.ResourceLocation(
                 "tensura", "mastery_tree");
 
         // RESOLVE needs a registered id: install a fixture registry, then restore
@@ -189,7 +188,7 @@ public final class AbilityCoreGameTests {
                 AbilityRegistries.ABILITY_REGISTRY_KEY, com.mojang.serialization.Lifecycle.stable(), false);
         Registry.register(fixture, abilityId, new org.bitwisemadness.abilitycore.api.AbilityDefinition(
                 "tensura.skill.gametest_mastery", null,
-                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tensura", "skill"),
+                new net.minecraft.resources.ResourceLocation("tensura", "skill"),
                 org.bitwisemadness.abilitycore.api.ActivationType.INSTANT,
                 List.of(new org.bitwisemadness.abilitycore.api.ResourceCost("ability_core:health", 4.0)),
                 org.bitwisemadness.abilitycore.api.ConsumptionStrategies.ALL,
@@ -213,7 +212,7 @@ public final class AbilityCoreGameTests {
         var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),
                 "MasteryProbe");
         var player = new net.minecraft.server.level.ServerPlayer(server, helper.getLevel(),
-                profile, net.minecraft.server.level.ClientInformation.createDefault());
+                profile);
         double healthBefore = player.getHealth();
 
         var result = AbilityCore.PIPELINE.run(
@@ -311,9 +310,9 @@ public final class AbilityCoreGameTests {
     @GameTest(template = "empty")
     public static void mastery_query_answers_with_stored_entries(GameTestHelper helper)
             throws GameTestAssertException {
-        var abilityId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+        var abilityId = new net.minecraft.resources.ResourceLocation(
                 AbilityCore.MOD_ID, "gametest_query");
-        var tree = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+        var tree = new net.minecraft.resources.ResourceLocation(
                 "tensura", "mastery_tree");
 
         // fixture registry + declared spec (share 50/50), as the mastery e2e
@@ -322,7 +321,7 @@ public final class AbilityCoreGameTests {
                 AbilityRegistries.ABILITY_REGISTRY_KEY, com.mojang.serialization.Lifecycle.stable(), false);
         Registry.register(fixture, abilityId, new org.bitwisemadness.abilitycore.api.AbilityDefinition(
                 "tensura.skill.gametest_query", null,
-                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tensura", "skill"),
+                new net.minecraft.resources.ResourceLocation("tensura", "skill"),
                 org.bitwisemadness.abilitycore.api.ActivationType.INSTANT,
                 List.of(), org.bitwisemadness.abilitycore.api.ConsumptionStrategies.ALL,
                 org.bitwisemadness.abilitycore.api.AmountResolvers.STATIC, Set.of(), Map.of()));
@@ -345,7 +344,7 @@ public final class AbilityCoreGameTests {
         var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),
                 "QueryProbe");
         var player = new net.minecraft.server.level.ServerPlayer(server, helper.getLevel(),
-                profile, net.minecraft.server.level.ClientInformation.createDefault());
+                profile);
         // twenty awards: baseGain 10 each, half routed to the share, so
         // BOTH pools clear the curve's 100 XP first step and the v6
         // slice has two distinct reads to subtract
@@ -462,58 +461,13 @@ public final class AbilityCoreGameTests {
                     "an unknown player must answer echo + empty, got " + offline);
         }
 
-        // the handler's relay: inline work, reply captured (the target is not
-        // on this list, so the honest offline answer comes back through reply)
-        var captured = new AtomicReference<org.bitwisemadness.abilitycore.sync.MasteryQueryResponse>();
-        var context = new net.neoforged.neoforge.network.handling.IPayloadContext() {
-            @Override
-            public net.neoforged.neoforge.common.extensions.ICommonPacketListener listener() {
-                return refusingListener();
-            }
-
-            @Override
-            public net.minecraft.world.entity.player.Player player() {
-                return player;
-            }
-
-            @Override
-            public java.util.concurrent.CompletableFuture<Void> enqueueWork(Runnable task) {
-                task.run();
-                return java.util.concurrent.CompletableFuture.completedFuture(null);
-            }
-
-            @Override
-            public <T> java.util.concurrent.CompletableFuture<T> enqueueWork(
-                    java.util.function.Supplier<T> supplier) {
-                return java.util.concurrent.CompletableFuture.completedFuture(supplier.get());
-            }
-
-            @Override
-            public net.minecraft.network.protocol.PacketFlow flow() {
-                return net.minecraft.network.protocol.PacketFlow.SERVERBOUND;
-            }
-
-            @Override
-            public void handle(
-                    net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
-                // nothing: the handler answers through reply
-            }
-
-            @Override
-            public void finishCurrentTask(net.minecraft.server.network.ConfigurationTask.Type type) {
-                // configuration-phase only: irrelevant to this payload
-            }
-
-            @Override
-            public void reply(net.minecraft.network.protocol.common.custom.CustomPacketPayload p) {
-                captured.set((org.bitwisemadness.abilitycore.sync.MasteryQueryResponse) p);
-            }
-        };
-        org.bitwisemadness.abilitycore.sync.MasteryQueryRequest.handle(
-                new org.bitwisemadness.abilitycore.sync.MasteryQueryRequest(unknown), context);
-        var relayed = captured.get();
+        // The build half resolves the target against the live player list and
+        // answers - offline means echo + empty. The transport half (sender,
+        // channel send) stays untested glue: forge's Context has no test double.
+        var relayed = org.bitwisemadness.abilitycore.sync.MasteryQueryRequest.build(
+                new org.bitwisemadness.abilitycore.sync.MasteryQueryRequest(unknown), player);
         if (relayed == null) {
-            throw new GameTestAssertException("the handler must answer through reply()");
+            throw new GameTestAssertException("the relay must answer a well-formed target");
         }
         if (!unknown.equals(relayed.targetPlayer()) || !relayed.entries().isEmpty()) {
             throw new GameTestAssertException(
@@ -539,7 +493,7 @@ public final class AbilityCoreGameTests {
     @GameTest(template = "empty")
     public static void masteryCapsSoftenAndClamp(GameTestHelper helper)
             throws GameTestAssertException {
-        var abilityId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+        var abilityId = new net.minecraft.resources.ResourceLocation(
                 AbilityCore.MOD_ID, "gametest_cap");
 
         // fixture registry + a capped declaration (the round-trip pattern)
@@ -548,7 +502,7 @@ public final class AbilityCoreGameTests {
                 AbilityRegistries.ABILITY_REGISTRY_KEY, com.mojang.serialization.Lifecycle.stable(), false);
         Registry.register(fixture, abilityId, new org.bitwisemadness.abilitycore.api.AbilityDefinition(
                 "tensura.skill.gametest_cap", null,
-                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tensura", "skill"),
+                new net.minecraft.resources.ResourceLocation("tensura", "skill"),
                 org.bitwisemadness.abilitycore.api.ActivationType.INSTANT,
                 List.of(), org.bitwisemadness.abilitycore.api.ConsumptionStrategies.ALL,
                 org.bitwisemadness.abilitycore.api.AmountResolvers.STATIC, Set.of(), Map.of()));
@@ -562,7 +516,7 @@ public final class AbilityCoreGameTests {
         var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),
                 "CapProbe");
         var player = new net.minecraft.server.level.ServerPlayer(server, helper.getLevel(),
-                profile, net.minecraft.server.level.ClientInformation.createDefault());
+                profile);
         String uuid = player.getUUID().toString();
         List<String> originalModes =
                 List.copyOf(org.bitwisemadness.abilitycore.config.CoreConfig
@@ -681,69 +635,6 @@ public final class AbilityCoreGameTests {
     }
 
     /**
-     * A listener that refuses every call: the handler's contract needs only
-     * player/enqueueWork/reply, so consulting the listener would be contract
-     * drift this stub names loudly - and it satisfies the interface's
-     * {@code @Nonnull} honestly instead of returning null.
-     */
-    private static net.neoforged.neoforge.common.extensions.ICommonPacketListener
-            refusingListener() {
-        String where = "the mastery query must never consult the packet listener";
-        return new net.neoforged.neoforge.common.extensions.ICommonPacketListener() {
-            @Override
-            public void send(net.minecraft.network.protocol.Packet<?> packet) {
-                throw new UnsupportedOperationException(where);
-            }
-
-            @Override
-            public void send(
-                    net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
-                throw new UnsupportedOperationException(where);
-            }
-
-            @Override
-            public void disconnect(net.minecraft.network.chat.Component reason) {
-                throw new UnsupportedOperationException(where);
-            }
-
-            @Override
-            public net.minecraft.network.Connection getConnection() {
-                throw new UnsupportedOperationException(where);
-            }
-
-            @Override
-            public net.minecraft.util.thread.ReentrantBlockableEventLoop<?> getMainThreadEventLoop() {
-                throw new UnsupportedOperationException(where);
-            }
-
-            @Override
-            public net.neoforged.neoforge.network.connection.ConnectionType getConnectionType() {
-                throw new UnsupportedOperationException(where);
-            }
-
-            @Override
-            public net.minecraft.network.protocol.PacketFlow flow() {
-                throw new UnsupportedOperationException(where);
-            }
-
-            @Override
-            public net.minecraft.network.ConnectionProtocol protocol() {
-                throw new UnsupportedOperationException(where);
-            }
-
-            @Override
-            public void onDisconnect(net.minecraft.network.DisconnectionDetails details) {
-                throw new UnsupportedOperationException(where);
-            }
-
-            @Override
-            public boolean isAcceptingMessages() {
-                throw new UnsupportedOperationException(where);
-            }
-        };
-    }
-
-    /**
      * The admin mastery commands (owner's brief): the tree registers
      * under /abilitycore mastery get|set|add, and the executors move a
      * player through levels on the SAME curve the pane shows. A mock
@@ -753,7 +644,7 @@ public final class AbilityCoreGameTests {
     @GameTest(template = "empty")
     public static void admin_commands_manage_mastery_levels(GameTestHelper helper)
             throws GameTestAssertException {
-        var abilityId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+        var abilityId = new net.minecraft.resources.ResourceLocation(
                 AbilityCore.MOD_ID, "gametest_admin_cmd");
         var previous = AbilityRegistries.registry();
         var fixture = new MappedRegistry<org.bitwisemadness.abilitycore.api.AbilityDefinition>(
@@ -762,7 +653,7 @@ public final class AbilityCoreGameTests {
         Registry.register(fixture, abilityId,
                 new org.bitwisemadness.abilitycore.api.AbilityDefinition(
                         "tensura.skill.gametest_admin", null,
-                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                        new net.minecraft.resources.ResourceLocation(
                                 "tensura", "skill"),
                         org.bitwisemadness.abilitycore.api.ActivationType.INSTANT,
                         List.of(), org.bitwisemadness.abilitycore.api.ConsumptionStrategies.ALL,
@@ -789,7 +680,7 @@ public final class AbilityCoreGameTests {
         var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),
                 "AdminCmdProbe");
         var player = new net.minecraft.server.level.ServerPlayer(server, helper.getLevel(),
-                profile, net.minecraft.server.level.ClientInformation.createDefault());
+                profile);
         var source = server.createCommandSourceStack();
         var targets = List.of(player);
         var xpKey = org.bitwisemadness.abilitycore.api.MasteryTarget.ability(abilityId).key();
@@ -843,7 +734,7 @@ public final class AbilityCoreGameTests {
             throw new GameTestAssertException("get is read-only");
         }
 
-        var undeclared = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+        var undeclared = new net.minecraft.resources.ResourceLocation(
                 "tensura", "not_declared_for_commands");
         if (org.bitwisemadness.abilitycore.command.MasteryCommand.set(
                 source, targets, undeclared, 3) != 0) {
@@ -864,7 +755,7 @@ public final class AbilityCoreGameTests {
     @GameTest(template = "empty")
     public static void masteryBlacklistExcludesTheSystem(GameTestHelper helper)
             throws GameTestAssertException {
-        var abilityId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+        var abilityId = new net.minecraft.resources.ResourceLocation(
                 AbilityCore.MOD_ID, "gametest_blacklist");
         var previous = AbilityRegistries.registry();
         var fixture = new MappedRegistry<org.bitwisemadness.abilitycore.api.AbilityDefinition>(
@@ -873,7 +764,7 @@ public final class AbilityCoreGameTests {
         Registry.register(fixture, abilityId,
                 new org.bitwisemadness.abilitycore.api.AbilityDefinition(
                         "tensura.skill.gametest_blacklist", null,
-                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                        new net.minecraft.resources.ResourceLocation(
                                 "tensura", "skill"),
                         org.bitwisemadness.abilitycore.api.ActivationType.INSTANT,
                         List.of(), org.bitwisemadness.abilitycore.api.ConsumptionStrategies.ALL,
@@ -888,7 +779,7 @@ public final class AbilityCoreGameTests {
         var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),
                 "BlacklistProbe");
         var player = new net.minecraft.server.level.ServerPlayer(server, helper.getLevel(),
-                profile, net.minecraft.server.level.ClientInformation.createDefault());
+                profile);
         var key = org.bitwisemadness.abilitycore.api.MasteryTarget.ability(abilityId).key();
         var store = org.bitwisemadness.abilitycore.mastery.MasteryAttachments.data(player);
 
@@ -949,9 +840,9 @@ public final class AbilityCoreGameTests {
     @GameTest(template = "empty")
     public static void axislessAbilityIsBlacklistedByDefault(GameTestHelper helper)
             throws GameTestAssertException {
-        var abilityId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+        var abilityId = new net.minecraft.resources.ResourceLocation(
                 AbilityCore.MOD_ID, "gametest_axisless");
-        var donorId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+        var donorId = new net.minecraft.resources.ResourceLocation(
                 AbilityCore.MOD_ID, "gametest_axisless_donor");
         var previous = AbilityRegistries.registry();
         var fixture = new MappedRegistry<org.bitwisemadness.abilitycore.api.AbilityDefinition>(
@@ -960,7 +851,7 @@ public final class AbilityCoreGameTests {
         Registry.register(fixture, abilityId,
                 new org.bitwisemadness.abilitycore.api.AbilityDefinition(
                         "tensura.skill.gametest_axisless", null,
-                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                        new net.minecraft.resources.ResourceLocation(
                                 "tensura", "skill"),
                         org.bitwisemadness.abilitycore.api.ActivationType.INSTANT,
                         List.of(), org.bitwisemadness.abilitycore.api.ConsumptionStrategies.ALL,
@@ -969,7 +860,7 @@ public final class AbilityCoreGameTests {
         Registry.register(fixture, donorId,
                 new org.bitwisemadness.abilitycore.api.AbilityDefinition(
                         "tensura.skill.gametest_axisless_donor", null,
-                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                        new net.minecraft.resources.ResourceLocation(
                                 "tensura", "skill"),
                         org.bitwisemadness.abilitycore.api.ActivationType.INSTANT,
                         List.of(), org.bitwisemadness.abilitycore.api.ConsumptionStrategies.ALL,
@@ -990,7 +881,7 @@ public final class AbilityCoreGameTests {
         var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),
                 "AxisProbe");
         var player = new net.minecraft.server.level.ServerPlayer(server, helper.getLevel(),
-                profile, net.minecraft.server.level.ClientInformation.createDefault());
+                profile);
         var key = org.bitwisemadness.abilitycore.api.MasteryTarget.ability(abilityId).key();
         var donorKey = org.bitwisemadness.abilitycore.api.MasteryTarget.ability(donorId).key();
         var store = org.bitwisemadness.abilitycore.mastery.MasteryAttachments.data(player);

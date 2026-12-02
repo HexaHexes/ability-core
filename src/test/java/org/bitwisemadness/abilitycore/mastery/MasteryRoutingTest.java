@@ -20,11 +20,11 @@ import org.junit.jupiter.api.Test;
 class MasteryRoutingTest {
 
     private static final ResourceLocation SOURCE =
-            ResourceLocation.fromNamespaceAndPath("tensura", "routing_probe");
+            new ResourceLocation("tensura", "routing_probe");
     private static final MasteryTarget FIRE =
-            MasteryTarget.category(ResourceLocation.fromNamespaceAndPath("tensura", "fire"));
+            MasteryTarget.category(new ResourceLocation("tensura", "fire"));
     private static final MasteryTarget BLAZE =
-            MasteryTarget.ability(ResourceLocation.fromNamespaceAndPath("tensura", "blaze"));
+            MasteryTarget.ability(new ResourceLocation("tensura", "blaze"));
 
     @Test
     void noSharesSendsEverythingToSelf() {

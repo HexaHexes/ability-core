@@ -19,9 +19,9 @@ import org.junit.jupiter.api.Test;
 class AbilityUnlocksTest {
 
     private static final ResourceLocation ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "fireball");
+            new ResourceLocation("tensura", "fireball");
     private static final ResourceLocation OTHER =
-            ResourceLocation.fromNamespaceAndPath("tensura", "waterball");
+            new ResourceLocation("tensura", "waterball");
 
     @AfterEach
     void isolate() {

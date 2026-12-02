@@ -36,26 +36,26 @@ import org.junit.jupiter.api.Test;
 class IconProvidersTest {
 
     private static final ResourceLocation PRESS =
-            ResourceLocation.fromNamespaceAndPath("tensura", "press");
+            new ResourceLocation("tensura", "press");
     private static final ResourceLocation STILL =
-            ResourceLocation.fromNamespaceAndPath("tensura", "still");
+            new ResourceLocation("tensura", "still");
     private static final ResourceLocation PLAIN =
-            ResourceLocation.fromNamespaceAndPath("tensura", "plain");
+            new ResourceLocation("tensura", "plain");
     private static final ResourceLocation THROWER =
-            ResourceLocation.fromNamespaceAndPath("tensura", "thrower");
+            new ResourceLocation("tensura", "thrower");
     private static final ResourceLocation UNREGISTERED =
-            ResourceLocation.fromNamespaceAndPath("tensura", "unregistered");
+            new ResourceLocation("tensura", "unregistered");
 
     private static final ResourceLocation PRESS_STATIC =
-            ResourceLocation.fromNamespaceAndPath("tensura", "press_static");
+            new ResourceLocation("tensura", "press_static");
     private static final ResourceLocation PRESS_TIER3 =
-            ResourceLocation.fromNamespaceAndPath("tensura", "press_tier3");
+            new ResourceLocation("tensura", "press_tier3");
     private static final ResourceLocation STILL_STATIC =
-            ResourceLocation.fromNamespaceAndPath("tensura", "still");
+            new ResourceLocation("tensura", "still");
     private static final ResourceLocation THROWER_FALLBACK =
-            ResourceLocation.fromNamespaceAndPath("tensura", "thrower_fallback");
+            new ResourceLocation("tensura", "thrower_fallback");
     private static final ResourceLocation PLACEHOLDER =
-            ResourceLocation.fromNamespaceAndPath("tensura", "placeholder");
+            new ResourceLocation("tensura", "placeholder");
 
     private Registry<AbilityDefinition> previousRegistry;
 
@@ -83,7 +83,7 @@ class IconProvidersTest {
 
     private static AbilityDefinition definition(ResourceLocation iconId) {
         return new AbilityDefinition("tensura.skill.icon", iconId,
-                ResourceLocation.fromNamespaceAndPath("tensura", "skill"),
+                new ResourceLocation("tensura", "skill"),
                 ActivationType.INSTANT, List.of(), ConsumptionStrategies.ALL,
                 AmountResolvers.STATIC, Set.of(), Map.of());
     }

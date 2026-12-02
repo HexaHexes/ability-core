@@ -20,9 +20,9 @@ import org.junit.jupiter.api.Test;
 class AbilityAvailabilityTest {
 
     private static final ResourceLocation FIREBALL =
-            ResourceLocation.fromNamespaceAndPath("tensura", "fireball");
+            new ResourceLocation("tensura", "fireball");
     private static final ResourceLocation HEAL =
-            ResourceLocation.fromNamespaceAndPath("tensura", "heal");
+            new ResourceLocation("tensura", "heal");
 
     @AfterEach
     void tearDown() {

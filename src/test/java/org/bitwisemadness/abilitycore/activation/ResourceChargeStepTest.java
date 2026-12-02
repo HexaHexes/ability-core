@@ -45,20 +45,20 @@ import org.junit.jupiter.api.Test;
  */
 class ResourceChargeStepTest {
 
-    private static final ResourceLocation PAID = ResourceLocation.fromNamespaceAndPath("tensura", "paid");
-    private static final ResourceLocation FREE = ResourceLocation.fromNamespaceAndPath("tensura", "free");
+    private static final ResourceLocation PAID = new ResourceLocation("tensura", "paid");
+    private static final ResourceLocation FREE = new ResourceLocation("tensura", "free");
     private static final ResourceLocation NO_CONSUMER =
-            ResourceLocation.fromNamespaceAndPath("tensura", "orphan_cost");
+            new ResourceLocation("tensura", "orphan_cost");
     private static final ResourceLocation EXTERNAL_COSTLESS =
-            ResourceLocation.fromNamespaceAndPath("tensura", "external_costless");
+            new ResourceLocation("tensura", "external_costless");
     private static final ResourceLocation FREE_ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "deliberately_free");
+            new ResourceLocation("tensura", "deliberately_free");
     private static final ResourceLocation MULTI =
-            ResourceLocation.fromNamespaceAndPath("tensura", "multi_paid");
+            new ResourceLocation("tensura", "multi_paid");
     private static final ResourceLocation MIXED_VALID_FREE =
-            ResourceLocation.fromNamespaceAndPath("tensura", "valid_and_free");
+            new ResourceLocation("tensura", "valid_and_free");
     private static final ResourceLocation MIXED_INVALID_FREE =
-            ResourceLocation.fromNamespaceAndPath("tensura", "invalid_and_free");
+            new ResourceLocation("tensura", "invalid_and_free");
     private static final String RESOURCE = "test:pool";
     private static final String SECOND = "test:second";
     private static final String ORPHAN = "test:orphan";
@@ -112,7 +112,7 @@ class ResourceChargeStepTest {
     private static AbilityDefinition definition(ResourceCost cost) {
         return new AbilityDefinition(
                 "tensura.skill.x", null,
-                ResourceLocation.fromNamespaceAndPath("tensura", "skill"),
+                new ResourceLocation("tensura", "skill"),
                 ActivationType.INSTANT, cost == null ? List.of() : List.of(cost),
                 ConsumptionStrategies.ALL, AmountResolvers.STATIC, Set.of(), Map.of());
     }
@@ -121,7 +121,7 @@ class ResourceChargeStepTest {
     private static AbilityDefinition definition(List<ResourceCost> costs) {
         return new AbilityDefinition(
                 "tensura.skill.x", null,
-                ResourceLocation.fromNamespaceAndPath("tensura", "skill"),
+                new ResourceLocation("tensura", "skill"),
                 ActivationType.INSTANT, costs, ConsumptionStrategies.ALL,
                 AmountResolvers.STATIC, Set.of(), Map.of());
     }

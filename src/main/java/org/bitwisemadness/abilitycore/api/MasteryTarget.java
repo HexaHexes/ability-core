@@ -85,7 +85,7 @@ public record MasteryTarget(Kind kind, ResourceLocation id) {
             return null;
         }
         try {
-            return new MasteryTarget(kind, ResourceLocation.parse(key.substring(split + 1)));
+            return new MasteryTarget(kind, new ResourceLocation(key.substring(split + 1)));
         } catch (RuntimeException e) {
             return null;
         }

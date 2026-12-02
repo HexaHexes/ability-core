@@ -29,9 +29,9 @@ import org.junit.jupiter.api.Test;
  */
 class AbilityDiscoveryTest {
 
-    private static final ResourceLocation SKILL = ResourceLocation.fromNamespaceAndPath("tensura", "skill_a");
-    private static final ResourceLocation BATTLEWILL = ResourceLocation.fromNamespaceAndPath("tensura", "will_a");
-    private static final ResourceLocation ABSENT = ResourceLocation.fromNamespaceAndPath("tensura", "provider_is_gone");
+    private static final ResourceLocation SKILL = new ResourceLocation("tensura", "skill_a");
+    private static final ResourceLocation BATTLEWILL = new ResourceLocation("tensura", "will_a");
+    private static final ResourceLocation ABSENT = new ResourceLocation("tensura", "provider_is_gone");
 
     private Registry<AbilityDefinition> previousRegistry;
 
@@ -41,9 +41,9 @@ class AbilityDiscoveryTest {
         var fixture = new MappedRegistry<AbilityDefinition>(
                 AbilityRegistries.ABILITY_REGISTRY_KEY, Lifecycle.stable(), false);
         Registry.register(fixture, SKILL, def("tensura.skill.a",
-                ResourceLocation.fromNamespaceAndPath("tensura", "skill"), Set.of("active")));
+                new ResourceLocation("tensura", "skill"), Set.of("active")));
         Registry.register(fixture, BATTLEWILL, def("tensura.will.a",
-                ResourceLocation.fromNamespaceAndPath("tensura", "battlewill"), Set.of("active", "unarmed")));
+                new ResourceLocation("tensura", "battlewill"), Set.of("active", "unarmed")));
         AbilityRegistries.installRegistryForTests(fixture);
     }
 
@@ -87,7 +87,7 @@ class AbilityDiscoveryTest {
         var withoutProvider = new MappedRegistry<AbilityDefinition>(
                 AbilityRegistries.ABILITY_REGISTRY_KEY, Lifecycle.stable(), false);
         Registry.register(withoutProvider, BATTLEWILL, def("tensura.will.a",
-                ResourceLocation.fromNamespaceAndPath("tensura", "battlewill"), Set.of("active", "unarmed")));
+                new ResourceLocation("tensura", "battlewill"), Set.of("active", "unarmed")));
         AbilityRegistries.installRegistryForTests(withoutProvider);
         assertEquals(PresenceState.INERT_MISSING, AbilityDiscovery.presence(SKILL));
         assertFalse(AbilityDiscovery.get(SKILL).isPresent(), "a removed provider's ids are absent");
@@ -96,9 +96,9 @@ class AbilityDiscoveryTest {
         var withProvider = new MappedRegistry<AbilityDefinition>(
                 AbilityRegistries.ABILITY_REGISTRY_KEY, Lifecycle.stable(), false);
         Registry.register(withProvider, SKILL, def("tensura.skill.a",
-                ResourceLocation.fromNamespaceAndPath("tensura", "skill"), Set.of("active")));
+                new ResourceLocation("tensura", "skill"), Set.of("active")));
         Registry.register(withProvider, BATTLEWILL, def("tensura.will.a",
-                ResourceLocation.fromNamespaceAndPath("tensura", "battlewill"), Set.of("active", "unarmed")));
+                new ResourceLocation("tensura", "battlewill"), Set.of("active", "unarmed")));
         AbilityRegistries.installRegistryForTests(withProvider);
 
         assertEquals(PresenceState.AVAILABLE, AbilityDiscovery.presence(SKILL));
@@ -111,9 +111,9 @@ class AbilityDiscoveryTest {
         // core#67: two abilities sharing display metadata must not collapse -
         // a reverse lookup keyed on the definition alone would map both to
         // one id and a consumer would then send the wrong ability.
-        ResourceLocation twin = ResourceLocation.fromNamespaceAndPath("tensura", "skill_a_twin");
+        ResourceLocation twin = new ResourceLocation("tensura", "skill_a_twin");
         Registry.register(AbilityRegistries.registry(), twin,
-                def("tensura.skill.a", ResourceLocation.fromNamespaceAndPath("tensura", "skill"),
+                def("tensura.skill.a", new ResourceLocation("tensura", "skill"),
                         Set.of("active")));
 
         Map<ResourceLocation, AbilityDefinition> entries = AbilityDiscovery.entries();
@@ -141,9 +141,9 @@ class AbilityDiscoveryTest {
 
     @Test
     void openCategoryAndTagEnumerationCoversKnownKinds() {
-        assertEquals(1, AbilityDiscovery.byCategory(ResourceLocation.fromNamespaceAndPath("tensura", "skill")).size());
-        assertEquals(1, AbilityDiscovery.byCategory(ResourceLocation.fromNamespaceAndPath("tensura", "battlewill")).size());
-        assertEquals(0, AbilityDiscovery.byCategory(ResourceLocation.fromNamespaceAndPath("tensura", "magic")).size());
+        assertEquals(1, AbilityDiscovery.byCategory(new ResourceLocation("tensura", "skill")).size());
+        assertEquals(1, AbilityDiscovery.byCategory(new ResourceLocation("tensura", "battlewill")).size());
+        assertEquals(0, AbilityDiscovery.byCategory(new ResourceLocation("tensura", "magic")).size());
         // the four-kind fixture from the issue AC: skill/magic/spell/battlewill categories
         // never require a core change - categories are plain ResourceLocations (here: 2 kinds
         // registered; the other kinds are added by providers with no core edit).

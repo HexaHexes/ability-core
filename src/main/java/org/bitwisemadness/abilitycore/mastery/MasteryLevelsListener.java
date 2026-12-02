@@ -9,9 +9,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.minecraftforge.event.AddReloadListenerEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import org.bitwisemadness.abilitycore.AbilityCore;
 import org.slf4j.Logger;
 
@@ -28,10 +28,11 @@ import org.slf4j.Logger;
  * extension - the documented file arrives as {@code <ns>:levels}, and
  * {@link #isLevelTable} matches exactly that shape.</p>
  *
- * <p>The per-ability spec overlays need no listener at all - they ride
- * registry data maps and read live ({@link MasteryOverlays}).</p>
+ * <p>The per-ability spec overlays load through their own reload listener
+ * and read live from the map it installs ({@link MasteryOverlays}) - forge
+ * 1.20.1 has no registry data maps.</p>
  */
-@EventBusSubscriber(modid = AbilityCore.MOD_ID)
+@Mod.EventBusSubscriber(modid = AbilityCore.MOD_ID)
 public final class MasteryLevelsListener {
 
     private static final Logger LOGGER = LogUtils.getLogger();

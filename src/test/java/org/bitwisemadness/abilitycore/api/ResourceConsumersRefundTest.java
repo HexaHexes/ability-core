@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 class ResourceConsumersRefundTest {
 
     private static final ResourceLocation ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "refund_probe");
+            new ResourceLocation("tensura", "refund_probe");
     private static final String REFUNDABLE = "test:refundable";
     private static final String PLAIN = "test:plain";
     private static final String THROWING = "test:throwing";

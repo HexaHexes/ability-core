@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import org.bitwisemadness.abilitycore.api.AbilityDefinition;
 import org.bitwisemadness.abilitycore.api.ActivationType;
@@ -36,11 +35,11 @@ import org.junit.jupiter.api.Test;
 class DefinitionOverlaysTest {
 
     private static final ResourceLocation SKILL =
-            ResourceLocation.fromNamespaceAndPath("tensura", "skill_a");
+            new ResourceLocation("tensura", "skill_a");
     private static final ResourceLocation ABSENT =
-            ResourceLocation.fromNamespaceAndPath("tensura", "not_registered");
+            new ResourceLocation("tensura", "not_registered");
     private static final ResourceLocation SKILL_CATEGORY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "skill");
+            new ResourceLocation("tensura", "skill");
 
     private Registry<AbilityDefinition> previousRegistry;
 
@@ -74,17 +73,17 @@ class DefinitionOverlaysTest {
     @Test
     void overlayCodecRoundTripsFullAndPartial() {
         var full = new DefinitionOverlay("tensura.skill.b",
-                ResourceLocation.fromNamespaceAndPath("tensura", "icon"),
-                ResourceLocation.fromNamespaceAndPath("tensura", "magic"),
+                new ResourceLocation("tensura", "icon"),
+                new ResourceLocation("tensura", "magic"),
                 ActivationType.INSTANT, List.of(new ResourceCost("tensura:aura", 5.0)),
                 null, AmountResolvers.STATIC, Set.of("custom"), Map.of("extra", "1"),
                 List.of(new Stat("tensura.stat.power", "200")));
-        var json = DefinitionOverlay.CODEC.encodeStart(JsonOps.INSTANCE, full).getOrThrow();
-        assertEquals(full, DefinitionOverlay.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+        var json = DefinitionOverlay.CODEC.encodeStart(JsonOps.INSTANCE, full).result().orElseThrow();
+        assertEquals(full, DefinitionOverlay.CODEC.parse(JsonOps.INSTANCE, json).result().orElseThrow());
 
         var partial = DefinitionOverlay.CODEC.parse(JsonOps.INSTANCE,
                         JsonParser.parseString("{\"display_name\":\"tensura.skill.c\"}"))
-                .getOrThrow();
+                .result().orElseThrow();
         assertEquals("tensura.skill.c", partial.displayNameKey());
         assertNull(partial.category(), "absent fields stay absent - they keep the base at merge");
         assertNull(partial.costs());
@@ -94,26 +93,28 @@ class DefinitionOverlaysTest {
         assertNull(partial.data());
 
         var empty = DefinitionOverlay.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{}"))
-                .getOrThrow();
+                .result().orElseThrow();
         assertNull(empty.displayNameKey(), "an empty overlay is a legal no-op");
     }
 
     @Test
     void malformedOverlayJsonIsRejected() {
         assertThrows(Exception.class, () -> DefinitionOverlay.CODEC.parse(JsonOps.INSTANCE,
-                JsonParser.parseString("{\"display_name\":\"  \"}")).getOrThrow());
+                JsonParser.parseString("{\"display_name\":\"  \"}")).result().orElseThrow());
         assertThrows(Exception.class, () -> DefinitionOverlay.CODEC.parse(JsonOps.INSTANCE,
-                JsonParser.parseString("{\"category\":\"not a resource location\"}")).getOrThrow());
+                JsonParser.parseString("{\"category\":\"not a resource location\"}")).result().orElseThrow());
     }
 
     @Test
     void overlayCodecRejectsTheLegacySingleCostKey() {
         // issue #89: DFU ignores unknown keys - a datapack's old cost JSON
         // would silently stop applying (fail-silent), so it is rejected loudly
-        var failure = assertThrows(RuntimeException.class, () -> DefinitionOverlay.CODEC.parse(JsonOps.INSTANCE,
-                JsonParser.parseString("{\"cost\":{\"resource\":\"tensura:aura\",\"amount\":5.0}}")).getOrThrow());
-        assertTrue(failure.getMessage() != null && failure.getMessage().contains("costs"),
-                "the error names the replacement key: " + failure.getMessage());
+        var result = DefinitionOverlay.CODEC.parse(JsonOps.INSTANCE,
+                JsonParser.parseString("{\"cost\":{\"resource\":\"tensura:aura\",\"amount\":5.0}}"));
+        assertTrue(result.result().isEmpty(), "the legacy single cost key must not parse");
+        assertTrue(result.error().isPresent()
+                        && result.error().get().toString().contains("costs"),
+                "the error names the replacement key: " + result.error());
     }
 
     @Test
@@ -166,11 +167,11 @@ class DefinitionOverlaysTest {
         var present = DefinitionOverlay.CODEC.parse(JsonOps.INSTANCE,
                         JsonParser.parseString(
                                 "{\"display_name\":\"a.b\",\"amount_resolver\":\"static\"}"))
-                .getOrThrow();
+                .result().orElseThrow();
         assertEquals(AmountResolvers.STATIC, present.amountResolver());
 
         var absent = DefinitionOverlay.CODEC.parse(JsonOps.INSTANCE,
-                        JsonParser.parseString("{\"display_name\":\"a.b\"}")).getOrThrow();
+                        JsonParser.parseString("{\"display_name\":\"a.b\"}")).result().orElseThrow();
         assertNull(absent.amountResolver());
         assertEquals(base().amountResolver(), absent.mergeInto(base()).amountResolver(),
                 "absent amount_resolver keeps the base");
@@ -188,11 +189,11 @@ class DefinitionOverlaysTest {
                         JsonParser.parseString(
                                 "{\"display_name\":\"a.b\",\"stats\":[" +
                                         "{\"label\":\"tensura.stat.power\",\"value\":\"200\"}]}"))
-                .getOrThrow();
+                .result().orElseThrow();
         assertEquals(List.of(new Stat("tensura.stat.power", "200")), present.stats());
 
         var absent = DefinitionOverlay.CODEC.parse(JsonOps.INSTANCE,
-                        JsonParser.parseString("{\"display_name\":\"a.b\"}")).getOrThrow();
+                        JsonParser.parseString("{\"display_name\":\"a.b\"}")).result().orElseThrow();
         assertNull(absent.stats());
         assertEquals(base().stats(), absent.mergeInto(base()).stats(),
                 "absent stats keep the base's declaration");
@@ -238,12 +239,10 @@ class DefinitionOverlaysTest {
     }
 
     @Test
-    void theRegistryDataMapApiIsPresentInTheTestEnvironment() {
-        // The production read path (registry.getData) lives on NeoForge's
-        // patched Registry - pin that it exists here and answers null when no
-        // data map value is attached, so a classpath regression fails loudly.
-        Registry<AbilityDefinition> registry = AbilityRegistries.registry();
-        assertNull(registry.getData(DefinitionOverlays.TYPE,
-                ResourceKey.create(AbilityRegistries.ABILITY_REGISTRY_KEY, SKILL)));
+    void theOverlayReadPathAnswersNullWithoutOverlays() {
+        // The production read path (DefinitionOverlays.get) answers null with
+        // no overlay installed - pin it so a wiring regression fails loudly.
+        // (Neoforge pinned registry.getData; this line's carrier is the map.)
+        assertNull(DefinitionOverlays.get(SKILL));
     }
 }

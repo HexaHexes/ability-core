@@ -42,25 +42,25 @@ import org.junit.jupiter.api.Test;
 class ConsumptionStrategyTest {
 
     private static final ResourceLocation ALL_ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "strat_all");
+            new ResourceLocation("tensura", "strat_all");
     private static final ResourceLocation RANDOM_ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "strat_random");
+            new ResourceLocation("tensura", "strat_random");
     private static final ResourceLocation ORDER_ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "strat_in_order");
+            new ResourceLocation("tensura", "strat_in_order");
     private static final ResourceLocation SOLO_ORDER_ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "strat_solo_in_order");
+            new ResourceLocation("tensura", "strat_solo_in_order");
     private static final ResourceLocation CUSTOM_ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "strat_custom");
+            new ResourceLocation("tensura", "strat_custom");
     private static final ResourceLocation SCOPE_ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "strat_scope");
+            new ResourceLocation("tensura", "strat_scope");
     private static final ResourceLocation FABRICATE_ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "strat_fabricate");
+            new ResourceLocation("tensura", "strat_fabricate");
     private static final ResourceLocation NULL_ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "strat_null_return");
+            new ResourceLocation("tensura", "strat_null_return");
     private static final ResourceLocation VANISHING_ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "strat_vanishing");
+            new ResourceLocation("tensura", "strat_vanishing");
     private static final ResourceLocation SKILL_CATEGORY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "skill");
+            new ResourceLocation("tensura", "skill");
 
     private static final String ONE = "test:one";
     private static final String TWO = "test:two";

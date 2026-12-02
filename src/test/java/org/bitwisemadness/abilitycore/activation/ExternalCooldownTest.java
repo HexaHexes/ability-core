@@ -44,10 +44,10 @@ import org.junit.jupiter.api.Test;
  */
 class ExternalCooldownTest {
 
-    private static final ResourceLocation COOLED = ResourceLocation.fromNamespaceAndPath("tensura", "cooled");
-    private static final ResourceLocation NATIVE = ResourceLocation.fromNamespaceAndPath("tensura", "native_cd");
-    private static final ResourceLocation UNKNOWN = ResourceLocation.fromNamespaceAndPath("tensura", "unknown");
-    private static final ResourceLocation HANDLED = ResourceLocation.fromNamespaceAndPath("tensura", "handled_cd");
+    private static final ResourceLocation COOLED = new ResourceLocation("tensura", "cooled");
+    private static final ResourceLocation NATIVE = new ResourceLocation("tensura", "native_cd");
+    private static final ResourceLocation UNKNOWN = new ResourceLocation("tensura", "unknown");
+    private static final ResourceLocation HANDLED = new ResourceLocation("tensura", "handled_cd");
 
     private ActivationHandlerRegistry handlers;
     private ActivationPipeline pipeline;
@@ -92,7 +92,7 @@ class ExternalCooldownTest {
     private static AbilityDefinition def(ResourceCost cost) {
         return new AbilityDefinition(
                 "tensura.skill.cd", null,
-                ResourceLocation.fromNamespaceAndPath("tensura", "skill"),
+                new ResourceLocation("tensura", "skill"),
                 ActivationType.INSTANT, cost == null ? List.of() : List.of(cost),
                 ConsumptionStrategies.ALL, AmountResolvers.STATIC, Set.of(), Map.of());
     }

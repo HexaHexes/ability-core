@@ -1,10 +1,10 @@
 package org.bitwisemadness.abilitycore;
 
 import com.mojang.logging.LogUtils;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.bitwisemadness.abilitycore.activation.ActivationHandlerRegistry;
 import org.bitwisemadness.abilitycore.activation.ActivationPipeline;
 import org.bitwisemadness.abilitycore.activation.EligibilityChain;
@@ -14,6 +14,7 @@ import org.bitwisemadness.abilitycore.activation.TargetValidationStep;
 import org.bitwisemadness.abilitycore.config.CoreConfig;
 import org.bitwisemadness.abilitycore.mastery.MasteryAttachments;
 import org.bitwisemadness.abilitycore.registry.AbilityRegistries;
+import org.bitwisemadness.abilitycore.sync.NetworkRegistration;
 import org.slf4j.Logger;
 
 /**
@@ -34,14 +35,22 @@ public final class AbilityCore {
     /** Canonical eligibility chain (REQ-CORE-07). */
     public static final EligibilityChain ELIGIBILITY = new EligibilityChain();
 
-    public AbilityCore(IEventBus modBus, ModContainer modContainer) {
-        // Reference SERVER + CLIENT registration for the config contract
-        // (issue #9; docs/config.md): SERVER is the authority channel, the
-        // CLIENT spec simply never loads on a dedicated server.
-        modContainer.registerConfig(ModConfig.Type.SERVER, CoreConfig.SERVER_SPEC, "ability_core-server.toml");
-        modContainer.registerConfig(ModConfig.Type.CLIENT, CoreConfig.CLIENT_SPEC, "ability_core-client.toml");
+    public AbilityCore(FMLJavaModLoadingContext context) {
+        // Config contract (issue #9; docs/config.md): SERVER is the authority
+        // channel, CLIENT never loads on a dedicated server; the file names are
+        // Forge's defaults - the same two the neoforge line registers explicitly.
+        context.registerConfig(ModConfig.Type.SERVER, CoreConfig.SERVER_SPEC);
+        context.registerConfig(ModConfig.Type.CLIENT, CoreConfig.CLIENT_SPEC);
+        IEventBus modBus = context.getModEventBus();
         modBus.addListener(AbilityRegistries::onNewRegistry);
+        // The vanilla registry view arrives with its RegisterEvent (forge is
+        // IForgeRegistry-first; see AbilityRegistries).
+        modBus.addListener(AbilityRegistries::onRegister);
         MasteryAttachments.register(modBus);
+        // Forge has no RegisterPayloadHandlersEvent: the channel exists from
+        // construction on, which is when the handshake starts advertising it -
+        // the versioned/optional registrar in SimpleChannel spelling (ADR-003).
+        NetworkRegistration.register();
         PIPELINE.registerStep(ActivationPipeline.PipelinePhase.ELIGIBILITY, TargetValidationStep.INSTANCE);
         PIPELINE.registerStep(ActivationPipeline.PipelinePhase.ELIGIBILITY, ELIGIBILITY.asStep());
         PIPELINE.registerStep(ActivationPipeline.PipelinePhase.COOLDOWN, ExternalCooldownStep.INSTANCE);

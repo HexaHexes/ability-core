@@ -20,9 +20,9 @@ import org.junit.jupiter.api.Test;
 class ModeChangeHandlersTest {
 
     private static final ResourceLocation ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "fireball");
+            new ResourceLocation("tensura", "fireball");
     private static final ResourceLocation UNHANDLED =
-            ResourceLocation.fromNamespaceAndPath("tensura", "nobody_home");
+            new ResourceLocation("tensura", "nobody_home");
 
     @AfterEach
     void isolate() {
@@ -100,7 +100,7 @@ class ModeChangeHandlersTest {
         ModeChangeRequest active = new ModeChangeRequest(ABILITY, 2);
         assertNull(active.barId(), "the two-arg form targets the active bar");
 
-        ResourceLocation bar = ResourceLocation.fromNamespaceAndPath(
+        ResourceLocation bar = new ResourceLocation(
                 "ability_hotbar", "window");
         ModeChangeRequest named = new ModeChangeRequest(ABILITY, 2, bar);
         assertEquals(bar, named.barId(), "the cycling bar rides the intent");

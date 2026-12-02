@@ -76,8 +76,21 @@ public record DefinitionOverlay(
      * The overlay codec (issue #89): a {@code costs} array replacing wholesale.
      * The legacy single {@code cost} object is <b>rejected</b> loudly - DFU
      * would silently ignore it, turning a datapack's cost change into a no-op.
+     * StrictOptionalFields guards present values: this line's DFU would
+     * otherwise drop a broken value as if the key were absent.
      */
-    public static final Codec<DefinitionOverlay> CODEC = rejectingLegacyCost(RECORD_CODEC);
+    public static final Codec<DefinitionOverlay> CODEC = StrictOptionalFields
+            .rejectingBrokenValues(rejectingLegacyCost(RECORD_CODEC), Map.of(
+                    "display_name", Codec.STRING,
+                    "icon", ResourceLocation.CODEC,
+                    "category", ResourceLocation.CODEC,
+                    "activation_type", ActivationType.CODEC,
+                    "costs", ResourceCost.CODEC.listOf(),
+                    "consumption_strategy", Codec.STRING,
+                    "amount_resolver", Codec.STRING,
+                    "tags", TAG_SET_CODEC,
+                    "data", Codec.unboundedMap(Codec.STRING, Codec.STRING),
+                    "stats", Stat.CODEC.listOf()));
 
     private static Codec<DefinitionOverlay> rejectingLegacyCost(Codec<DefinitionOverlay> inner) {
         return Codec.of(inner, new Decoder<DefinitionOverlay>() {

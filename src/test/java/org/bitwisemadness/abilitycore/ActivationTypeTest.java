@@ -47,6 +47,6 @@ class ActivationTypeTest {
     }
 
     private static ActivationType strict(String wire) {
-        return ActivationType.CODEC.parse(JsonOps.INSTANCE, new JsonPrimitive(wire)).getOrThrow();
+        return ActivationType.CODEC.parse(JsonOps.INSTANCE, new JsonPrimitive(wire)).result().orElseThrow();
     }
 }

@@ -23,9 +23,9 @@ class MasteryLevelsTest {
 
     // keys shaped as vanilla produces them: mastery/ and .json stripped
     private static final ResourceLocation ONE =
-            ResourceLocation.fromNamespaceAndPath("pack_a", "levels");
+            new ResourceLocation("pack_a", "levels");
     private static final ResourceLocation TWO =
-            ResourceLocation.fromNamespaceAndPath("pack_b", "levels");
+            new ResourceLocation("pack_b", "levels");
 
     @AfterEach
     void isolate() {

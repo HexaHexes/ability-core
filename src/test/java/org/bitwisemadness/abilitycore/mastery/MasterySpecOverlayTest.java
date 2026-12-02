@@ -22,11 +22,11 @@ import org.junit.jupiter.api.Test;
 class MasterySpecOverlayTest {
 
     private static final ResourceLocation ABILITY =
-            ResourceLocation.fromNamespaceAndPath("tensura", "overlay_probe");
+            new ResourceLocation("tensura", "overlay_probe");
 
     private static MasterySpecOverlay decode(String json) {
         return MasterySpecOverlay.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json))
-                .getOrThrow();
+                .result().orElseThrow();
     }
 
     /** True when the schema rejects the JSON - by result or by ctor throw. */
@@ -42,7 +42,7 @@ class MasterySpecOverlayTest {
     private static MasterySpec base() {
         return MasterySpec.gained(10.0)
                 .withShare(MasteryTarget.category(
-                        ResourceLocation.fromNamespaceAndPath("tensura", "base_cat")), 0.25)
+                        new ResourceLocation("tensura", "base_cat")), 0.25)
                 .withEffect(MasteryAxis.COST);
     }
 
