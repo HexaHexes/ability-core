@@ -146,7 +146,13 @@ jobs:
             *-alpha*|*-beta*) PRERELEASE="--prerelease" ;;
           esac
 
+          # --target pins the tag to THIS line's commit. Without it GitHub
+          # cuts the tag at the default branch's head, which on a
+          # multi-loader repo is a different loader's commit entirely
+          # (neoforge-mod-template #125: the forge line's first tags landed
+          # on the neoforge tip).
           gh release create "$TAG" "$JAR" \
+            --target "$GITHUB_SHA" \
             --title "$TAG" \
             --generate-notes \
             $PRERELEASE
@@ -167,8 +173,12 @@ jobs:
           set -euo pipefail
 
           if [ -f .github/workflows/publish.yml ]; then
-            gh workflow run publish.yml
-            echo "Dispatched publish.yml."
+            # --ref the tag: without it the dispatch lands on the default
+            # branch, and a multi-loader repo publishes the WRONG line's
+            # artifact (neoforge-mod-template #125 - the forge line's first
+            # publish PUT the neoforge coordinate and 409'd).
+            gh workflow run publish.yml --ref "$TAG"
+            echo "Dispatched publish.yml for $TAG."
           fi
           if [ -f .github/workflows/modrinth.yml ]; then
             gh workflow run modrinth.yml -f tag="$TAG"
