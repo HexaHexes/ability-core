@@ -167,6 +167,14 @@ publishing {
         register('mavenJava', MavenPublication) {
             from components.java
             artifactId = mod_id
+            // Maven coordinates mirror the release tag shape, per the
+            // coordinate ruling (neoforge-mod-template #126): both loader
+            // lines publish the same mod_version, and a GAV is immutable on
+            // GitHub Packages - publishing the identical coordinate from the
+            // second line fails with 409 (quick-loot's neoforge publishes
+            // failed exactly this way). Consumers derive the prefix from
+            // their own loader_id + minecraft_version.
+            version = "${loader_id}-${minecraft_version}-${mod_version}"
             pom {
                 name = mod_name
                 description = mod_description
