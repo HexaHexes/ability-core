@@ -1,10 +1,7 @@
-# Delegates to the shared workflow suite hosted in ability-core
-# (one copy for the whole org). Triggers, permissions and concurrency
-
 name: Release
 
-# Runs on pushes to loader-line branches (neoforge-<mc version> - one branch per
-# supported loader and Minecraft version, the org rule in agents/AGENTS.md):
+# Runs on pushes to loader-line branches (<loader_id>-<mc version> - one branch
+# per supported loader and Minecraft version, the org rule in agents/AGENTS.md):
 # when gradle.properties carries a version that has no matching
 # <loader line>-<version> release yet, build the jar and publish it as a GitHub
 # release for that tag. Everything the mod ships rides inside that jar, so there
@@ -32,8 +29,11 @@ on:
   push:
     branches:
       # One branch per supported loader/version (org rule): every loader line
-      # releases itself, tagged with its own line. There is no main.
+      # releases itself, tagged with its own line. There is no main. Every
+      # supported loader pattern is listed so this file stays byte-identical
+      # across lines (issue #114) - add yours here.
       - 'neoforge-*'
+      - 'forge-*'
   # Retry entry for the post-merge version bump: the bump pushes with a PAT
   # whose push cascades into this workflow, so Release normally fires from the
   # bump itself - dispatch here to re-run a Release that failed (e.g. an auth
@@ -57,5 +57,124 @@ concurrency:
 
 jobs:
   release:
-    uses: HexaHexes/ability-core/.github/workflows/reusable-release.yml@neoforge-1.21.1
-    secrets: inherit
+    name: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Resolve the version
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALPHA_RELEASES: ${{ vars.ALPHA_RELEASES }}
+        run: |
+          set -euo pipefail
+
+          VERSION=$(grep '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          echo "mod version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          # The loader line mirrors archivesName in build.gradle
+          # (<loader_id>-<mc_version>); tag and jar both hang off it, so
+          # branch, tag and jar name cannot drift apart.
+          LOADER_LINE="$(grep '^loader_id=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')-$(grep '^minecraft_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
+          TAG="$LOADER_LINE-$VERSION"
+          echo "loader line: $LOADER_LINE"
+          echo "tag: $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          SKIP=false
+
+          # Ask GitHub rather than the local refs: actions/checkout does not
+          # fetch tags by default, so a refs/tags probe would never fire and
+          # the publish step would collide with the release it is meant to skip.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; nothing to release."
+            SKIP=true
+          fi
+
+          case "$VERSION" in
+            *-alpha*|*-beta*)
+              if [ "${ALPHA_RELEASES:-true}" != "true" ]; then
+                echo "$VERSION is a pre-release and ALPHA_RELEASES is set to false; skipping (explicit opt-out)."
+                SKIP=true
+              fi ;;
+          esac
+
+          echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
+
+      - name: Build the jar
+        if: steps.resolve.outputs.skip == 'false'
+        env:
+          PACKAGE_READ_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.PACKAGE_READ_TOKEN || github.token }}
+          GITHUB_ACTOR: ${{ github.actor }}
+        run: ./gradlew build --no-daemon --stacktrace
+
+      - name: Publish the release
+        if: steps.resolve.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          MOD_ID=$(grep '^mod_id=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          # TAG is <loader line>-<version>, so this is the org jar name:
+          # <mod_id>-<loader line>-<version>.jar.
+          JAR="build/libs/$MOD_ID-$TAG.jar"
+          if [ ! -f "$JAR" ]; then
+            echo "::error::Expected $JAR after the build; found:"
+            ls -l build/libs
+            exit 1
+          fi
+
+          # Release bodies are GitHub-native auto-generated changelogs
+          # (.github/release.yml configures the categories): the notes list the
+          # merged PRs since the previous release. No per-repo promo body.
+
+          PRERELEASE=""
+          case "$VERSION" in
+            *-alpha*|*-beta*) PRERELEASE="--prerelease" ;;
+          esac
+
+          gh release create "$TAG" "$JAR" \
+            --title "$TAG" \
+            --generate-notes \
+            $PRERELEASE
+
+      # GitHub refuses to cascade workflow runs started by the default
+      # GITHUB_TOKEN, so the "release: published" trigger only ever fires for
+      # releases created by hand. Dispatch the publishing workflows directly
+      # instead - they are deliberately separate from this one, so a Modrinth
+      # or Packages outage never fails the release itself. Workflows that are
+      # not present in a repo are skipped, so this file needs no edit when a
+      # repo has not adopted one of them yet.
+      - name: Dispatch the publishing workflows
+        if: steps.resolve.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          if [ -f .github/workflows/publish.yml ]; then
+            gh workflow run publish.yml
+            echo "Dispatched publish.yml."
+          fi
+          if [ -f .github/workflows/modrinth.yml ]; then
+            gh workflow run modrinth.yml -f tag="$TAG"
+            echo "Dispatched modrinth.yml for $TAG."
+          fi
+          if [ -f .github/workflows/curseforge.yml ]; then
+            gh workflow run curseforge.yml -f tag="$TAG"
+            echo "Dispatched curseforge.yml for $TAG."
+          fi
