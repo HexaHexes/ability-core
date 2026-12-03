@@ -222,15 +222,15 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
     }
 }
 
-// The published jar must be the reobfuscated one consumers install, not the
-// dev jar, so the publication points at the jar task and reobfJar rewrites it
-// in place first. MixinConfigs declares the mixin config for production
+// The published jar stays in official mappings for compile-time consumption
+// by other mods on GitHub Packages (template#126 coordinate scheme). The
+// reobfJar step (SRG conversion for production runtime) is NOT applied here -
+// it would break consumers that compile against official mappings. MixinConfigs declares the mixin config for production
 // builds (dev runs get it from the mixin block above).
 tasks.named('jar', Jar).configure {
     manifest {
         attributes(['MixinConfigs': 'ability_core.mixins.json'])
     }
-    finalizedBy 'reobfJar'
 }
 
 // --- Publishing -------------------------------------------------------------
