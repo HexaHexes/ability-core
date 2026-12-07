@@ -41,16 +41,19 @@ jobs:
       # so assert a non-zero count rather than trusting the exit code.
       - name: Assert the JUnit suite actually ran
         run: |
-          if [ ! -d build/test-results/test ]; then
+          # The tree: each node writes its own results directory
+          # (versions/<node>/build/test-results/test), so the count aggregates
+          # every node's run.
+          if ! compgen -G "versions/*/build/test-results/test" > /dev/null; then
             echo "::error::No test results directory. :test was NO-SOURCE, so nothing ran."
             exit 1
           fi
 
-          TOTAL=$(grep -ho 'tests="[0-9]*"' build/test-results/test/TEST-*.xml 2>/dev/null \
+          TOTAL=$(grep -ho 'tests="[0-9]*"' versions/*/build/test-results/test/TEST-*.xml 2>/dev/null \
                   | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
-          FAILED=$(grep -ho 'failures="[0-9]*"' build/test-results/test/TEST-*.xml 2>/dev/null \
+          FAILED=$(grep -ho 'failures="[0-9]*"' versions/*/build/test-results/test/TEST-*.xml 2>/dev/null \
                    | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
-          ERRORED=$(grep -ho 'errors="[0-9]*"' build/test-results/test/TEST-*.xml 2>/dev/null \
+          ERRORED=$(grep -ho 'errors="[0-9]*"' versions/*/build/test-results/test/TEST-*.xml 2>/dev/null \
                     | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
 
           echo "tests=$TOTAL failures=$FAILED errors=$ERRORED"
@@ -110,7 +113,7 @@ jobs:
           fi
 
           MOD_ID=$(grep '^mod_id=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
-          JAR=$(ls build/libs/"$MOD_ID"-*.jar | head -1)
+          JAR=$(ls versions/*/build/libs/"$MOD_ID"-*.jar | head -1)
           echo "jar: $JAR"
 
           # Subset, not count equality: a repo may also hand-author data/**
@@ -134,7 +137,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: jar
-          path: build/libs/*.jar
+          path: versions/*/build/libs/*.jar
           if-no-files-found: ignore
           retention-days: 7
 
@@ -241,7 +244,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: spotbugs-report
-          path: build/reports/spotbugs/
+          path: versions/*/build/reports/spotbugs/
           if-no-files-found: ignore
 
       - name: Upload the Checkstyle report
@@ -249,7 +252,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: checkstyle-report
-          path: build/reports/checkstyle/
+          path: versions/*/build/reports/checkstyle/
           if-no-files-found: ignore
 
   version-bump:

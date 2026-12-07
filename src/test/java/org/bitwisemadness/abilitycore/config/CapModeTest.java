@@ -15,9 +15,21 @@ import org.junit.jupiter.api.Test;
 class CapModeTest {
 
     private static final ResourceLocation ISS =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "fireball");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("irons_spellbooks", "fireball");
+            */
+            //?}
     private static final ResourceLocation TENSURA =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "battlewill");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "battlewill");
+            */
+            //?}
 
     @Test
     void wildcardSetsTheDefault() {

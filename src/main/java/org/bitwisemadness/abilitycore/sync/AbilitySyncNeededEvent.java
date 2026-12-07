@@ -1,8 +1,16 @@
 package org.bitwisemadness.abilitycore.sync;
 
+//? if neoforge {
 import net.neoforged.bus.api.Event;
 import net.neoforged.fml.LogicalSide;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+//?} elif forge {
+/*
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.fml.LogicalSide;
+*/
+//?}
 
 /**
  * Fired server-side when a player needs a full ability-state snapshot
@@ -52,7 +60,13 @@ public class AbilitySyncNeededEvent extends Event {
     /** Convenience: fires the appropriate event for a player lifecycle transition. */
     public static void fire(net.minecraft.server.level.ServerPlayer player, Reason reason) {
         if (!player.level().isClientSide()) {
+            //? if neoforge {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new AbilitySyncNeededEvent(player, reason));
+            //?} elif forge {
+            /*
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new AbilitySyncNeededEvent(player, reason));
+            */
+            //?}
         }
     }
 

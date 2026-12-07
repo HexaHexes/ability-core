@@ -19,9 +19,21 @@ import org.junit.jupiter.api.Test;
 class AbilityUnlocksTest {
 
     private static final ResourceLocation ABILITY =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "fireball");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "fireball");
+            */
+            //?}
     private static final ResourceLocation OTHER =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "waterball");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "waterball");
+            */
+            //?}
 
     @AfterEach
     void isolate() {

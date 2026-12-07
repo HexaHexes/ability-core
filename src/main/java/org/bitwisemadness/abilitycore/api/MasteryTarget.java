@@ -85,7 +85,13 @@ public record MasteryTarget(Kind kind, ResourceLocation id) {
             return null;
         }
         try {
+            //? if 1.21.1 {
             return new MasteryTarget(kind, ResourceLocation.parse(key.substring(split + 1)));
+            //?} elif 1.20.1 {
+            /*
+            return new MasteryTarget(kind, new ResourceLocation(key.substring(split + 1)));
+            */
+            //?}
         } catch (RuntimeException e) {
             return null;
         }

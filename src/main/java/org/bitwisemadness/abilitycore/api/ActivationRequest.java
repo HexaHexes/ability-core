@@ -94,7 +94,13 @@ public record ActivationRequest(
         ResourceLocation id;
         ActivationSource parsed;
         try {
+            //? if 1.21.1 {
             id = ResourceLocation.parse(abilityId);
+            //?} elif 1.20.1 {
+            /*
+            id = new ResourceLocation(abilityId);
+            */
+            //?}
             parsed = ActivationSource.fromWire(source);
         } catch (RuntimeException e) {
             return null;

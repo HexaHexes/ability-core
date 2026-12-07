@@ -1,6 +1,12 @@
 package org.bitwisemadness.abilitycore.sync;
 
+//? if neoforge {
 import net.neoforged.bus.api.Event;
+//?} elif forge {
+/*
+import net.minecraftforge.eventbus.api.Event;
+*/
+//?}
 
 /**
  * Posted on the client when a {@link MasteryQueryResponse} arrives

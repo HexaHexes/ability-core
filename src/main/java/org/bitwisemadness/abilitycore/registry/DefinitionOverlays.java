@@ -1,3 +1,4 @@
+//? if neoforge {
 package org.bitwisemadness.abilitycore.registry;
 
 import java.util.Map;
@@ -80,3 +81,198 @@ public final class DefinitionOverlays {
         testOverlays = overlays == null ? null : Map.copyOf(overlays);
     }
 }
+
+//?} elif forge {
+/*
+package org.bitwisemadness.abilitycore.registry;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.logging.LogUtils;
+import com.mojang.serialization.JsonOps;
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraftforge.event.AddReloadListenerEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.server.ServerLifecycleHooks;
+import org.bitwisemadness.abilitycore.AbilityCore;
+import org.bitwisemadness.abilitycore.sync.DefinitionOverlaySync;
+import org.bitwisemadness.abilitycore.sync.NetworkRegistration;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+
+/^*
+ * Datapack definition overlays on the built-in ability registry (issue #12's
+ * data-map sub-part; the recorded verdict - overlays attach to built-in
+ * entries, not a second JSON registry, so id sync semantics and the
+ * client-requirement surface stay unchanged).
+ *
+ * <p>This line's carrier: forge 1.20.1 has no registry data maps, so the
+ * SAME datapack file NeoForge's DataMapLoader scans
+ * ({@code data/<ns>/data_maps/ability_core/abilities/definition_overlay.json})
+ * loads through a reload listener and lives in a map here. Lookups stay
+ * <b>live</b>: a datapack {@code /reload} installs fresh values for the
+ * next lookup - one map swap, no per-read cache.</p>
+ *
+ * <p>NeoForge syncs this map to clients inside its data-map protocol
+ * ({@code .synced(CODEC, false)}); this line pushes it explicitly instead:
+ * on login and after every reload, over the core channel
+ * ({@link DefinitionOverlaySync}) - so the menu renders the same merged
+ * definitions the server charges against.</p>
+ *
+ * <p>Registration happens on {@link AddReloadListenerEvent} (forge bus).
+ * The test seam {@link #installOverlaysForTests} mirrors
+ * {@link AbilityRegistries#installRegistryForTests}.</p>
+ ^/
+@Mod.EventBusSubscriber(modid = AbilityCore.MOD_ID)
+public final class DefinitionOverlays {
+
+    /^* The file name inside {@code data/<ns>/data_maps/ability_core/abilities/}. ^/
+    private static final String FILE_NAME = "definition_overlay";
+
+    /^* The folder inside a datapack's {@code data/<ns>/} (neoforge's path). ^/
+    private static final String FOLDER = "data_maps/ability_core/abilities";
+
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    /^*
+     * The live map: server - installed by the reload listener; client - the
+     * login/reload push (identical content in singleplayer, where both run
+     * in one JVM).
+     ^/
+    private static volatile Map<ResourceLocation, DefinitionOverlay> overlays = Map.of();
+
+    @Nullable
+    private static volatile Map<ResourceLocation, DefinitionOverlay> testOverlays;
+
+    private DefinitionOverlays() {
+    }
+
+    @SubscribeEvent
+    public static void onAddReloadListeners(AddReloadListenerEvent event) {
+        event.addListener(new SimpleJsonResourceReloadListener(new Gson(), FOLDER) {
+            @Override
+            protected void apply(Map<ResourceLocation, JsonElement> files,
+                    ResourceManager resourceManager, ProfilerFiller profiler) {
+                install(files);
+                syncToPlayers();
+            }
+        });
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            NetworkRegistration.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                    new DefinitionOverlaySync(overlays));
+        }
+    }
+
+    /^*
+     * The reload body: every file named {@code definition_overlay}
+     * contributes its values (later files win on conflicts); a file that
+     * does not parse logs and is skipped - the reload never fails.
+     *
+     * @param files vanilla-keyed files from scanDirectory with their JSON
+     ^/
+    static void install(Map<ResourceLocation, JsonElement> files) {
+        Map<ResourceLocation, DefinitionOverlay> loaded = new HashMap<>();
+        for (Map.Entry<ResourceLocation, JsonElement> entry : files.entrySet()) {
+            if (!FILE_NAME.equals(entry.getKey().getPath())) {
+                continue;
+            }
+            try {
+                mergeValues(entry.getValue(), loaded);
+            } catch (RuntimeException e) {
+                LOGGER.error("Definition overlay file {} is invalid - ignored: {}",
+                        entry.getKey(), e.getMessage());
+            }
+        }
+        overlays = Map.copyOf(loaded);
+    }
+
+    /^*
+     * Parses one file into the accumulating map. NeoForge's data-map file is
+     * a {@code DataMapFile} record ({@code replace}/{@code values}/
+     * {@code removals}); a bare id-to-overlay object parses too, so both
+     * shapes a datapack may carry load. {@code removals} are an
+     * advanced-type feature this overlay never used - ignored with a debug
+     * line when present.
+     ^/
+    private static void mergeValues(JsonElement file,
+            Map<ResourceLocation, DefinitionOverlay> into) {
+        JsonObject object = file.getAsJsonObject();
+        JsonElement values = object.has("values") ? object.get("values") : file;
+        if (!values.isJsonObject()) {
+            throw new IllegalArgumentException("overlay file must be an object (or carry 'values')");
+        }
+        if (object.has("removals") && !object.get("removals").isJsonNull()) {
+            LOGGER.debug("definition overlay removals are neoforge-only - ignored here");
+        }
+        for (Map.Entry<String, JsonElement> overlay : values.getAsJsonObject().entrySet()) {
+            DefinitionOverlay parsed = DefinitionOverlay.CODEC
+                    .parse(JsonOps.INSTANCE, overlay.getValue())
+                    .resultOrPartial(error -> LOGGER.error(
+                            "Definition overlay for '{}' is invalid - skipped: {}",
+                            overlay.getKey(), error))
+                    .orElse(null);
+            if (parsed != null) {
+                into.put(new ResourceLocation(overlay.getKey()), parsed);
+            }
+        }
+    }
+
+    /^* Pushes the fresh map to every connected player (after a reload). ^/
+    private static void syncToPlayers() {
+        var server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null) {
+            return; // no live server (unit-test reload): nothing to push
+        }
+        DefinitionOverlaySync payload = new DefinitionOverlaySync(overlays);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            NetworkRegistration.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), payload);
+        }
+    }
+
+    /^*
+     * The overlay attached to this id, or null. Live read (never cached):
+     * a datapack {@code /reload} changes the answer on the next lookup.
+     ^/
+    @Nullable
+    public static DefinitionOverlay get(ResourceLocation abilityId) {
+        Map<ResourceLocation, DefinitionOverlay> installed = testOverlays;
+        if (installed != null) {
+            return installed.get(abilityId);
+        }
+        return overlays.get(abilityId);
+    }
+
+    /^*
+     * Client-side: install the server's pushed map (login and reload sync;
+     * the singleplayer client overwrites with identical content).
+     ^/
+    public static void installSynced(Map<ResourceLocation, DefinitionOverlay> synced) {
+        overlays = Map.copyOf(synced);
+    }
+
+    /^*
+     * Test-support: swaps the overlay source wholesale (mirrors
+     * {@link AbilityRegistries#installRegistryForTests}); always reset in
+     * teardown.
+     ^/
+    public static void installOverlaysForTests(@Nullable Map<ResourceLocation, DefinitionOverlay> overlays) {
+        testOverlays = overlays == null ? null : Map.copyOf(overlays);
+    }
+}
+
+*/
+//?}

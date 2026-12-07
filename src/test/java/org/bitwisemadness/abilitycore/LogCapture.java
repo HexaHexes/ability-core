@@ -11,7 +11,6 @@ import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.config.Configuration;
 import org.apache.logging.log4j.core.config.Configurator;
 import org.apache.logging.log4j.core.config.LoggerConfig;
-import org.apache.logging.log4j.core.config.Property;
 
 /**
  * Captures the messages a logger emits while the capture is open, so fixtures
@@ -96,7 +95,9 @@ public final class LogCapture implements AutoCloseable {
         private final List<String> messages = new CopyOnWriteArrayList<>();
 
         private CapturingAppender(String name) {
-            super(name, null, null, true, Property.EMPTY_ARRAY);
+            // The 4-arg constructor is the common denominator of the two toolchains' log4j-core:
+            // the LegacyForge toolchain resolves MC 1.20.1's older core, which lacks the Property-varargs overload.
+            super(name, null, null, true);
         }
 
         @Override

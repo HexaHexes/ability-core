@@ -4,7 +4,13 @@ import com.mojang.logging.LogUtils;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+//? if neoforge {
 import net.neoforged.fml.ModList;
+//?} elif forge {
+/*
+import net.minecraftforge.fml.ModList;
+*/
+//?}
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
