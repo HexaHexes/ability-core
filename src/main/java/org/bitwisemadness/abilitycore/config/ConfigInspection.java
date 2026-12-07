@@ -1,12 +1,23 @@
 package org.bitwisemadness.abilitycore.config;
 
 import com.mojang.logging.LogUtils;
+//? if neoforge {
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.config.IConfigSpec;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
+//?} elif forge {
+/*
+import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.IConfigSpec;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
+*/
+//?}
 import org.bitwisemadness.abilitycore.AbilityCore;
 import org.slf4j.Logger;
 
@@ -21,7 +32,13 @@ import org.slf4j.Logger;
  * {@code docs/config.md}). The handler never throws: an inspection problem
  * must never fail a config load.</p>
  */
+//? if 1.21.1 {
 @EventBusSubscriber(modid = AbilityCore.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
+//?} elif 1.20.1 {
+/*
+@Mod.EventBusSubscriber(modid = AbilityCore.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
+*/
+//?}
 public final class ConfigInspection {
 
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -43,7 +60,13 @@ public final class ConfigInspection {
         try {
             ModConfig config = event.getConfig();
             IConfigSpec registered = config.getSpec();
+            //? if neoforge {
             ModConfigSpec spec = registered == CoreConfig.SERVER_SPEC ? CoreConfig.SERVER_SPEC
+            //?} elif forge {
+            /*
+            ForgeConfigSpec spec = registered == CoreConfig.SERVER_SPEC ? CoreConfig.SERVER_SPEC
+            */
+            //?}
                     : registered == CoreConfig.CLIENT_SPEC ? CoreConfig.CLIENT_SPEC : null;
             if (spec == null) {
                 return; // not a core spec (shared mod bus, foreign configs)

@@ -1,3 +1,4 @@
+//? if neoforge {
 package org.bitwisemadness.abilitycore.interop.leylines;
 
 import com.mojang.logging.LogUtils;
@@ -76,3 +77,5 @@ public final class LeyLinesResources {
         return modList != null && modList.isLoaded(REQUIRED_MOD_ID);
     }
 }
+
+//?}

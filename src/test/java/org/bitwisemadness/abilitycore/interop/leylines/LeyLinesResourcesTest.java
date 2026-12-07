@@ -1,3 +1,4 @@
+//? if neoforge {
 package org.bitwisemadness.abilitycore.interop.leylines;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -61,3 +62,5 @@ class LeyLinesResourcesTest {
                 "duplicate declaration fails loudly (pairing ownership)");
     }
 }
+
+//?}

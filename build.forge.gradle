@@ -1,0 +1,224 @@
+// Node build script: versions/1.20.1-forge - Minecraft 1.20.1 on Forge
+// (ModDevGradle LegacyForge, Java 17 release level compiled by the Java 21
+// toolchain). This is the forge-1.20.1 line's build carried to the tree; the
+// 1.21.1-neoforge node is its sibling in build.neoforge.gradle. ForgeGradle 6
+// is a Gradle 8 plugin and this tree needs Gradle 9, so the toolchain is MDG
+// LegacyForge - the same conversion the mob-info-common pilot (#32) and
+// ability-hotbar (#245) made. Two behavior notes:
+//   - LegacyForge reobfuscates the published jar to SRG automatically (the
+//     forge-1.20.1 ecosystem standard). The line branch's Packages jars were
+//     official-mapped (its build skipped reobfJar deliberately); consumers on
+//     Packages compile through their own modCompileOnly-style remapping
+//     configuration - the hotbar consumer does exactly that after its #245.
+//   - the FG6 mixin plugin is gone: its only job here was declaring the
+//     (empty, scaffolding) mixins config and generating a refmap for mixins
+//     that do not exist. The declaration moves to the jar manifest's
+//     MixinConfigs attribute below; a future mixin re-adds the AP.
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'checkstyle'
+    id 'net.neoforged.moddev.legacyforge'
+    id 'com.github.spotbugs' version '6.5.13'
+}
+
+def loader = property('loader_id')           // 'forge'
+def mc = property('minecraft_version')       // '1.20.1'
+
+version = property('mod_version')
+group = property('mod_group_id')
+
+base {
+    // The line-scheme jar name (agents/AGENTS.md):
+    // <mod_id>-<loader>-<mc_version>-<version>.jar
+    archivesName = "${property('mod_id')}-${loader}-${mc}"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    // Minecraft 1.20.1's floor: release 17, compiled by the Java 21 toolchain.
+    options.release = 17
+}
+
+// The JUnit tests exercise the contract model with Minecraft types on the
+// classpath - so the test source set needs the main classes and the same
+// classpath main compiles against.
+sourceSets {
+    test {
+        compileClasspath += sourceSets.main.output + configurations.compileClasspath
+        runtimeClasspath += output + sourceSets.main.output + configurations.runtimeClasspath
+    }
+}
+
+legacyForge {
+    // The version string is <mc>-<forge> (files.minecraftforge.net).
+    version = "${mc}-${property('forge_version')}"
+
+    runs {
+        client {
+            client()
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+
+    mods {
+        "${property('mod_id')}" {
+            sourceSet sourceSets.main
+        }
+    }
+
+    // The test source set compiles against the Minecraft artifacts too.
+    addModdingDependenciesTo sourceSets.test
+}
+
+// Expand the ${...} placeholders in src/main/templates/forge (the toml, the
+// mixins config and this line's pack.mcmeta) at build time, so mod identity is
+// edited in one place (gradle.properties) rather than duplicated. Hoisted to
+// script scope: inside tasks.register the bare property() call would resolve
+// to Task.property().
+def modMetadataProps = [
+        minecraft_version      : property('minecraft_version'),
+        minecraft_version_range: property('minecraft_version_range'),
+        forge_version          : property('forge_version'),
+        forge_version_range    : property('forge_version_range'),
+        loader_version_range   : property('loader_version_range'),
+        mod_id                 : property('mod_id'),
+        mod_name               : property('mod_name'),
+        mod_license            : property('mod_license'),
+        mod_version            : property('mod_version'),
+        mod_authors            : property('mod_authors'),
+        mod_description        : property('mod_description'),
+]
+def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    inputs.properties modMetadataProps
+    expand modMetadataProps
+    // Root-relative: the node project dir is versions/<node>, the per-loader
+    // templates live in the root src/main/templates/<loader>.
+    from rootProject.file("src/main/templates/${loader}")
+    into layout.buildDirectory.dir('generated/sources/modMetadata')
+}
+sourceSets.main.resources.srcDir generateModMetadata
+
+// Forge-node-only test bootstrap: the vanilla-bootstrap LauncherSessionListener
+// registers through ServiceLoader, and the registration file must not ride on
+// the neoforge node (whose moddev test runtime bootstraps for free - running
+// the listener there would race its own bootstrap). The listener CLASS is
+// unconditional (it compiles against both lines' APIs); only this
+// registration is forge-scoped.
+sourceSets.test.resources.srcDir rootProject.file('src/test/resources-forge')
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// JUnit suite: the CI junit check grades it and refuses to pass on an empty
+// run, so this configuration must stay wired on every node.
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    // Compile-time too: the suite's session listener (vanilla bootstrap for
+    // this line) implements the launcher's ServiceLoader interface.
+    testImplementation 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+    // Pin the working directory to the repo root: the node project dir is
+    // versions/<node>, and anything resolving relative paths must see the
+    // tree the single-target build saw.
+    workingDir = rootProject.projectDir
+}
+
+// Stonecutter's generated sources must exist before MDG's pipeline runs.
+tasks.matching { it.name == 'createMinecraftArtifacts' }.configureEach {
+    dependsOn 'stonecutterGenerate'
+}
+
+// The mixins scaffolding is declared for production forge through the jar
+// manifest (the FG6 mixin plugin used to add this attribute from its `mixin {}`
+// block; see the header note). The config itself ships through
+// generateModMetadata from src/main/templates/forge.
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes 'MixinConfigs': 'ability_core.mixins.json'
+    }
+}
+
+// --- Publishing -------------------------------------------------------------
+
+// Per-target GAVs in the template#126 shape: one mod_version, every target
+// publishing distinct coordinates (ability_core:forge-1.20.1-<version>).
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+            artifactId = property('mod_id')
+            version = "${loader}-${mc}-${property('mod_version')}"
+            pom {
+                name = property('mod_name')
+                description = property('mod_description')
+                licenses {
+                    license {
+                        name = property('mod_license')
+                    }
+                }
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = 'GitHubPackages'
+            url = uri('https://maven.pkg.github.com/HexaHexes/ability-core')
+            credentials {
+                username = System.getenv('GITHUB_ACTOR') ?: project.findProperty('gpr.user')
+                password = System.getenv('GITHUB_TOKEN') ?: project.findProperty('gpr.key')
+            }
+        }
+    }
+}
+
+// --- Static analysis (enforced) ----------------------------------------------
+// The `static` CI job is the gate (Spotless runs on the root project - see
+// stonecutter.gradle.kts). SpotBugs and Checkstyle ride Gradle's `check`
+// graph too. Rationale and the shared-filter rules live in agents/AGENTS.md.
+spotbugs {
+    effort = com.github.spotbugs.snom.Effort.MAX
+    excludeFilter = rootProject.file('config/spotbugs-exclude.xml')
+}
+
+spotbugsTest {
+    enabled = false
+}
+
+spotbugsMain {
+    // HTML report into build/reports/spotbugs for the CI artifact upload.
+    reports {
+        html.required = true
+        xml.required = false
+    }
+}
+
+checkstyle {
+    toolVersion = '10.21.0'
+    configFile = rootProject.file('config/checkstyle/checkstyle.xml')
+    maxWarnings = 0
+}
+
+tasks.withType(Checkstyle).configureEach {
+    reports {
+        html.required = true
+        xml.required = true
+    }
+}

@@ -6,7 +6,13 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+//? if neoforge {
 import net.neoforged.fml.ModList;
+//?} elif forge {
+/*
+import net.minecraftforge.fml.ModList;
+*/
+//?}
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 

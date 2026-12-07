@@ -1,9 +1,0 @@
-pluginManagement {
-    repositories {
-        gradlePluginPortal()
-    }
-}
-
-// Keep in sync with mod_id in gradle.properties. archivesName in build.gradle
-// extends mod_id with the loader line; rootProject.name stays the plain mod id.
-rootProject.name = 'ability_core'

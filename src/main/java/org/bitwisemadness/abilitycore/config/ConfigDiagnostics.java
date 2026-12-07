@@ -16,7 +16,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+//? if neoforge {
 import net.neoforged.neoforge.common.ModConfigSpec;
+//?} elif forge {
+/*
+import net.minecraftforge.common.ForgeConfigSpec;
+*/
+//?}
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -107,7 +113,13 @@ public final class ConfigDiagnostics {
      * silent, and the operator's file on disk keeps the original values.
      * Re-reading is what makes the diagnostics loud enough to act on.</p>
      */
+    //? if neoforge {
     public static void inspectFile(ModConfigSpec spec, Path file, String source) {
+    //?} elif forge {
+    /*
+    public static void inspectFile(ForgeConfigSpec spec, Path file, String source) {
+    */
+    //?}
         if (file == null || !Files.isRegularFile(file)) {
             return;
         }
@@ -128,7 +140,13 @@ public final class ConfigDiagnostics {
      * ignored here too, never removed (a config file is never rewritten by
      * core; preserving unknown keys is how hand-annotations survive).
      */
+    //? if neoforge {
     public static void reportUnknownKeys(ModConfigSpec spec, CommentedConfig raw, String source) {
+    //?} elif forge {
+    /*
+    public static void reportUnknownKeys(ForgeConfigSpec spec, CommentedConfig raw, String source) {
+    */
+    //?}
         Set<String> defined = new HashSet<>();
         collectLeafPaths(spec.getValues(), List.of(), defined);
         for (String key : unknownKeys(raw, List.of(), defined)) {
@@ -146,7 +164,13 @@ public final class ConfigDiagnostics {
      * and removals are normal load behaviour, not diagnostics, and stay
      * quiet. Returns how many values the correction pass replaced.
      */
+    //? if neoforge {
     public static int correctAndLog(ModConfigSpec spec, CommentedConfig raw, String source) {
+    //?} elif forge {
+    /*
+    public static int correctAndLog(ForgeConfigSpec spec, CommentedConfig raw, String source) {
+    */
+    //?}
         return spec.correct(raw, (action, path, oldValue, newValue) -> {
             if (oldValue == null || newValue == null) {
                 return; // missing key or removal - normal load behaviour

@@ -1,3 +1,4 @@
+//? if neoforge {
 package org.bitwisemadness.abilitycore.interop.leylines;
 
 import com.mojang.logging.LogUtils;
@@ -76,3 +77,5 @@ final class LeyLinesBridge {
         return true;
     }
 }
+
+//?}

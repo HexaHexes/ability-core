@@ -17,9 +17,21 @@ import org.junit.jupiter.api.Test;
 class VisibilityHandlersTest {
 
     private static final ResourceLocation ID =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "visible_probe");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "visible_probe");
+            */
+            //?}
     private static final ResourceLocation OTHER =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "visible_probe_other");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "visible_probe_other");
+            */
+            //?}
 
     @AfterEach
     void tearDown() {

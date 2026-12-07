@@ -17,7 +17,13 @@ import org.junit.jupiter.api.Test;
 class ActivationRequestsTest {
 
     private static final ResourceLocation ABILITY =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "slot_gate_probe");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "slot_gate_probe");
+            */
+            //?}
 
     private static ActivationRequest withSlot(int slot) {
         return ActivationRequest.of(ABILITY, ActivationSource.DIRECT_SLOT).withSlot(slot);

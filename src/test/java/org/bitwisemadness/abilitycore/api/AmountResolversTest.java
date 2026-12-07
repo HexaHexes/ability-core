@@ -19,7 +19,13 @@ import org.junit.jupiter.api.Test;
 class AmountResolversTest {
 
     private static final ActivationRequest REQUEST = ActivationRequest.of(
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "test_ability"),
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "test_ability"),
+            */
+            //?}
             ActivationSource.DIRECT_SLOT);
 
     @AfterEach

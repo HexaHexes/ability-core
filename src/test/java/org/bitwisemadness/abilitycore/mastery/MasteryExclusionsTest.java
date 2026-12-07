@@ -19,11 +19,29 @@ import org.junit.jupiter.api.Test;
 class MasteryExclusionsTest {
 
     private static final ResourceLocation RESISTANCE =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "cold_resistance");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "cold_resistance");
+            */
+            //?}
     private static final ResourceLocation NULLIFICATION =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "magic_nullification");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "magic_nullification");
+            */
+            //?}
     private static final ResourceLocation ORDINARY =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "fire_ball");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "fire_ball");
+            */
+            //?}
 
     @AfterEach
     void isolate() {
