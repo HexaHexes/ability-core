@@ -22,9 +22,21 @@ import org.junit.jupiter.api.Test;
 class ModeOwnersTest {
 
     private static final ResourceLocation ABILITY =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "fireball");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "fireball");
+            */
+            //?}
     private static final ResourceLocation OTHER =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "aura_slash");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "aura_slash");
+            */
+            //?}
 
     private static final ModeOwners.NativeProjection AREA =
             (player, id) -> Optional.of("area");

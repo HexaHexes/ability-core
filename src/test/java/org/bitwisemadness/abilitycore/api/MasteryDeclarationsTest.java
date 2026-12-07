@@ -21,11 +21,29 @@ import org.junit.jupiter.api.Test;
 class MasteryDeclarationsTest {
 
     private static final ResourceLocation ABILITY =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "mastery_probe");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "mastery_probe");
+            */
+            //?}
     private static final ResourceLocation OTHER =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "mastery_other");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "mastery_other");
+            */
+            //?}
     private static final MasteryTarget CATEGORY =
+            //? if 1.21.1 {
             MasteryTarget.category(ResourceLocation.fromNamespaceAndPath("tensura", "fire"));
+            //?} elif 1.20.1 {
+            /*
+            MasteryTarget.category(new ResourceLocation("tensura", "fire"));
+            */
+            //?}
 
     @AfterEach
     void isolate() {

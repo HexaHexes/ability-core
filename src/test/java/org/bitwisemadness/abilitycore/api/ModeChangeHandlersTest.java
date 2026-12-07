@@ -20,9 +20,21 @@ import org.junit.jupiter.api.Test;
 class ModeChangeHandlersTest {
 
     private static final ResourceLocation ABILITY =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "fireball");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "fireball");
+            */
+            //?}
     private static final ResourceLocation UNHANDLED =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "nobody_home");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "nobody_home");
+            */
+            //?}
 
     @AfterEach
     void isolate() {
@@ -100,7 +112,13 @@ class ModeChangeHandlersTest {
         ModeChangeRequest active = new ModeChangeRequest(ABILITY, 2);
         assertNull(active.barId(), "the two-arg form targets the active bar");
 
+        //? if 1.21.1 {
         ResourceLocation bar = ResourceLocation.fromNamespaceAndPath(
+        //?} elif 1.20.1 {
+        /*
+        ResourceLocation bar = new ResourceLocation(
+        */
+        //?}
                 "ability_hotbar", "window");
         ModeChangeRequest named = new ModeChangeRequest(ABILITY, 2, bar);
         assertEquals(bar, named.barId(), "the cycling bar rides the intent");

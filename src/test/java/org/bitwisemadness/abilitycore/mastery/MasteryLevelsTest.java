@@ -23,9 +23,21 @@ class MasteryLevelsTest {
 
     // keys shaped as vanilla produces them: mastery/ and .json stripped
     private static final ResourceLocation ONE =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("pack_a", "levels");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("pack_a", "levels");
+            */
+            //?}
     private static final ResourceLocation TWO =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("pack_b", "levels");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("pack_b", "levels");
+            */
+            //?}
 
     @AfterEach
     void isolate() {

@@ -17,11 +17,29 @@ import org.junit.jupiter.api.Test;
 class MasteryViewTest {
 
     private static final ResourceLocation ABILITY =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "view_probe");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "view_probe");
+            */
+            //?}
     private static final MasteryTarget FIRE =
+            //? if 1.21.1 {
             MasteryTarget.category(ResourceLocation.fromNamespaceAndPath("tensura", "fire"));
+            //?} elif 1.20.1 {
+            /*
+            MasteryTarget.category(new ResourceLocation("tensura", "fire"));
+            */
+            //?}
     private static final MasteryTarget BLAZE =
+            //? if 1.21.1 {
             MasteryTarget.ability(ResourceLocation.fromNamespaceAndPath("tensura", "blaze"));
+            //?} elif 1.20.1 {
+            /*
+            MasteryTarget.ability(new ResourceLocation("tensura", "blaze"));
+            */
+            //?}
 
     // linear curve: base 100, growth 1 -> every 100 XP is one level
     private static MasteryView view(MasterySpec spec, double ownXp,

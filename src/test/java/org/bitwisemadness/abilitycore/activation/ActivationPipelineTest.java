@@ -43,12 +43,31 @@ import org.junit.jupiter.api.Test;
  */
 class ActivationPipelineTest {
 
+    //? if 1.21.1 {
     private static final ResourceLocation KNOWN = ResourceLocation.fromNamespaceAndPath("tensura", "known");
+    //?} elif 1.20.1 {
+    /*
+    private static final ResourceLocation KNOWN = new ResourceLocation("tensura", "known");
+    */
+    //?}
     private static final ResourceLocation EXTERNAL_KNOWN =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "external_known");
     private static final ResourceLocation UNKNOWN = ResourceLocation.fromNamespaceAndPath("tensura", "unknown");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "external_known");
+    private static final ResourceLocation UNKNOWN = new ResourceLocation("tensura", "unknown");
+            */
+            //?}
     private static final ResourceLocation COMBO_PAID =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "combo_paid");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "combo_paid");
+            */
+            //?}
 
     private ActivationHandlerRegistry handlers;
     private ActivationPipeline pipeline;
@@ -84,7 +103,13 @@ class ActivationPipelineTest {
     private static AbilityDefinition def(List<ResourceCost> costs) {
         return new AbilityDefinition(
                 "tensura.skill.known", null,
+                //? if 1.21.1 {
                 ResourceLocation.fromNamespaceAndPath("tensura", "skill"),
+                //?} elif 1.20.1 {
+                /*
+                new ResourceLocation("tensura", "skill"),
+                */
+                //?}
                 ActivationType.INSTANT, costs, ConsumptionStrategies.ALL,
                 AmountResolvers.STATIC, Set.of(), Map.of());
     }

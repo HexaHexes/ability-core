@@ -20,9 +20,21 @@ import org.junit.jupiter.api.Test;
 class AbilityAvailabilityTest {
 
     private static final ResourceLocation FIREBALL =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "fireball");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "fireball");
+            */
+            //?}
     private static final ResourceLocation HEAL =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "heal");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "heal");
+            */
+            //?}
 
     @AfterEach
     void tearDown() {

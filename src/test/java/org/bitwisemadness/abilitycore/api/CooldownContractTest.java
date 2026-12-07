@@ -22,13 +22,37 @@ import org.junit.jupiter.api.Test;
 class CooldownContractTest {
 
     private static final ResourceLocation NATIVE_PROJECTED =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "native_projected");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "native_projected");
+            */
+            //?}
     private static final ResourceLocation NATIVE_PLAIN =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "native_plain");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "native_plain");
+            */
+            //?}
     private static final ResourceLocation EXTERNAL =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "external_cd");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "external_cd");
+            */
+            //?}
     private static final ResourceLocation NEVER_DECLARED =
+            //? if 1.21.1 {
             ResourceLocation.fromNamespaceAndPath("tensura", "never_declared");
+            //?} elif 1.20.1 {
+            /*
+            new ResourceLocation("tensura", "never_declared");
+            */
+            //?}
 
     /** The provider's own native store - the only truth the projection reads. */
     private long nativeRemaining = 0L;
