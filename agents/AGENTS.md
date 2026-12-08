@@ -34,11 +34,13 @@ Before starting any new development in this repo:
    collide with local uncommitted work, **stop and ask** rather than merging, rebasing
    or stashing on your own.
 
-**Remote:** `github.com/HexaHexes/<name>`. The default branch is a loader line -
-one branch per supported loader and Minecraft version, e.g. `neoforge-1.21.1`
-(see Git & release); there is no `main`. Direct pushes to
-the default branch are blocked by branch rulesets - land changes through a PR. Push
-anything only after checks are green and the user has given the go.
+**Remote:** `github.com/HexaHexes/<name>`. The default branch is `main`: it
+carries the whole Stonecutter tree, with every supported loader and Minecraft
+version present as a `versions/<mc>-<loader>` node (see Git & release and the
+Stonecutter section). Releases are lockstep - one release per mod_version,
+tagged with the bare version and carrying every target's jar. Direct pushes
+to the default branch are blocked by branch rulesets - land changes through a
+PR. Push anything only after checks are green and the user has given the go.
 
 **Pulling rule updates:** when the template's `agents/AGENTS.md` changes, pull the
 file into this repo verbatim as its own PR - never re-type or patch it by hand.
@@ -68,10 +70,10 @@ file into this repo verbatim as its own PR - never re-type or patch it by hand.
 
 ## Build environment
 
-- JDK 21 installed (`JAVA_HOME` -> JDK 21); the toolchain targets the line's
-  Java level - Java 21 on `neoforge-1.21.x`, Java 17 on `forge-1.20.1`
-  (issue #114). The foojay resolver in `settings.gradle` provisions a missing
-  toolchain on demand, so a runner without that level still builds.
+- JDK 21 installed (`JAVA_HOME` -> JDK 21); every node compiles through the
+  Java 21 toolchain (the foojay resolver in `settings.gradle.kts` provisions
+  it where missing) and sets its own `options.release`: 21 on 1.21.x targets,
+  17 on 1.20.1 targets (issue #114).
 - The Gradle wrapper is committed. `./gradlew build` compiles,
   `./gradlew runGameTestServer` runs the GameTest server.
 - **Dependencies resolve through Maven, never local folders.** Compile-only mods use
@@ -101,6 +103,50 @@ file into this repo verbatim as its own PR - never re-type or patch it by hand.
     step authenticates as.
 - On `run/` file-lock errors, kill any stale `java` process and retry.
 
+## Multi-target build (Stonecutter)
+
+- The tree is registered in `settings.gradle.kts`: one node per loader x
+  Minecraft version (`versions/<mc>-<loader>/gradle.properties` carries
+  `loader_id` + `minecraft_version` plus the toolchain pins), each bound to
+  its loader-native build script (`build.<loader>.gradle`).
+  `stonecutter.gradle.kts` is the controller; the committed `.sc_active_version`
+  file is the IDE's active state.
+- The shared `src/` is written once and preprocessed per node. Loader
+  differences branch on the constants (`//? if neoforge`, `//? if forge`,
+  `//? if fabric` - set in the controller from the node suffix); feature
+  differences branch on version predicates (`//? if 1.21.1`) because an
+  integration exists per Minecraft version across loaders, not per loader
+  (mob-info-common's verdict: both 1.21.1 loaders carry Tensura, neither
+  1.20.1 loader does).
+- **The loader seam:** one `LoaderAccess.isLoaded` class carries the
+  loader-present check (`ModList` on forge/NeoForge, `FabricLoader` on
+  Fabric). Gate every block that touches a foreign mod's classes on it, and
+  never import loader classes outside the versioned comments.
+- **Metadata is per-loader and expanded:** `src/main/templates/<loader>/`
+  holds each loader's metadata file (`neoforge.mods.toml`, `mods.toml`,
+  `fabric.mod.json`); the shared `pack.mcmeta` expands `${pack_format}` from
+  the node properties.
+- **Per-loader toolchains:** ModDevGradle (NeoForge 1.21.x), ModDevGradle
+  LegacyForge (Forge <= 1.20.1 - ForgeGradle 6 is Gradle-8-only and this tree
+  is on Gradle 9), Loom with official Mojang mappings (Fabric - no Yarn
+  rewrite; Loom 1.13+ because older Looms refuse Loom-1.13-built dependency
+  jars). Java 21 toolchain everywhere; `options.release` follows the node
+  (21 on 1.21.x, 17 on 1.20.1).
+- **Publication mapping:** NeoForge 1.21.x jars publish official-mapped;
+  forge <= 1.20.1 jars publish SRG-mapped (LegacyForge reobfuscates
+  automatically) and fabric jars publish intermediary-mapped (Loom's
+  standard). Consumers compile against them through their own remapping
+  configurations (`modCompileOnly`-style) - never consume a cross-loader
+  artifact with plain `compileOnly`.
+- **Mixins:** the per-loader wiring differs (neoforge 1.21.1 needs no refmap
+  - docs/mixin-rules.md rule 4; forge <= 1.20.1 needs SRG refmaps via the
+  mixin annotation processor and the `MixinConfigs` manifest attribute;
+  fabric registers through fabric.mod.json and Loom generates the refmap).
+  See the multi-loader wiring section in docs/mixin-rules.md before adding
+  any.
+- `gradlew build` builds EVERY node; `gradlew :<node>:build` builds one;
+  `gradlew :<node>:runGameTestServer` runs the harness where it exists.
+
 ## PowerShell quirks (this org is developed on Windows)
 
 - A `git push` "error" in PowerShell is usually stderr passthrough — success is the
@@ -123,19 +169,21 @@ file into this repo verbatim as its own PR - never re-type or patch it by hand.
 ## Git & release
 
 - Remote is SSH: `git@github.com:HexaHexes/<name>.git`.
-- **Loader-line branches:** each supported loader/version pair gets its own
-  branch named `<loader>-<mc_version>` (e.g. `neoforge-1.21.1`), and the default
-  branch is one of them - a repo with one supported line has one branch; a
-  second version means a second branch cut from the first. A line's releases
-  carry it: the release tag is `<loader line>-<version>` (e.g.
-  `neoforge-1.21.1-1.0.0-alpha.02` - no mod id, no `v` prefix, and the same
-  string is the CurseForge/Modrinth version) and the jar is
-  `<mod_id>-<loader line>-<version>.jar`. `build.gradle` derives the line from
-  `loader_id` + `minecraft_version`, `release.yml` derives the same line, and
-  workflow push triggers carry every supported loader pattern (`neoforge-*`,
-  `forge-*`) - shared workflow files list them ALL so they stay byte-identical
-  across lines (issue #114); adding another loader means adding its pattern
-  everywhere at once.
+- **One tree, many targets (Stonecutter; ruling issue #132):** the build
+  carries every supported loader/version pair as a `versions/<mc>-<loader>`
+  node in ONE branch - there are no per-loader build branches. `release.yml`
+  builds the whole tree and cuts **one lockstep release per mod_version**:
+  the release tag is the bare version (e.g. `1.0.0-alpha.02` - no mod id, no
+  loader prefix, no `v` prefix; the same string is the CurseForge/Modrinth
+  version) and the release carries EVERY target's jar
+  (`versions/<node>/build/libs/<mod_id>-<loader>-<mc_version>-<version>.jar`,
+  one per node). The per-target Maven coordinates are a Packages concern:
+  template#126's `<artifactId>:<loader>-<mc_version>-<version>` per node,
+  published by `publish.yml` (which publishes every node from the tag).
+  Each node's `gradle.properties` carries `loader_id` + `minecraft_version`;
+  the shared `gradle.properties` carries the mod identity and the single
+  `mod_version` every target publishes. Workflow push triggers match `main`
+  only - there are no per-loader patterns to keep in step.
 - Push only after checks are green **and** the user has given the go.
 - Never sweep the user's uncommitted work into a commit — commit only what is intended.
 - **Commit subjects are changelog lines.** Releases carry an auto-generated
@@ -158,52 +206,50 @@ file into this repo verbatim as its own PR - never re-type or patch it by hand.
 - **One feature or bugfix per branch:** develop each on its own feature branch and
   merge it into the default branch through a pull request with a **squash merge**.
   The PR body must detail the work done, following `.github/pull_request_template.md`.
-  Feature branches never start with a loader id (`neoforge-*`, `forge-*`): workflow
-  push triggers match branch names, so a `forge-*` PR branch runs that line's
-  version-bump and Release on the PR itself - the bump then rides the squash into
-  the default branch (seen in neoforge-mod-template #118), and in a mod repo (alpha
-  releases enabled) the Release tags the PR head instead of the merge. Prefix
-  feature branches with `fix-`, `feat-`, `port-` or similar.
+  Feature branches never start with a loader id (`neoforge-*`, `forge-*`): the
+  loader patterns are the trigger vocabulary of the retired line-branch scheme,
+  and a collision would run release flows on the PR itself (seen in
+  neoforge-mod-template #118). The push triggers now match `main` only, but the
+  naming rule stands. Prefix feature branches with `fix-`, `feat-`, `port-` or
+  similar.
 
-## Multi-line maintenance (sync by cherry-pick)
+## Multi-target maintenance (one tree; ruling #132)
 
-Each loader line is its own branch, and the decision of record (#115) is that
-fixes flow between lines **by cherry-pick** - never by a multi-loader codebase
-(preprocessor/source-set builds) and never by a shared common module. The rules
-below are what keep cross-line maintenance workable across all lines.
+Ruling #132 supersedes #115's per-line cherry-pick model: every supported
+loader and Minecraft version lives in one Stonecutter tree on the default
+branch, and a fix lands **once**, in the shared `src/`, reaching every node
+through the same commit. There are no per-loader branches to keep in step and
+nothing to cherry-pick between lines - the coordination the old model managed
+by hand is carried by the tree itself.
 
-- **A fix lands as a PR on the line the bug was found on.** Squash-merge as
-  usual; the squash commit is the portable unit.
-- **Port it to sibling lines by cherry-pick:** `git cherry-pick -x <squash-sha>`,
-  as its own PR per sibling line, same title, both PR numbers cross-referenced
-  in the body. Squashes are single commits, so picks are clean by construction.
-- **When a pick conflicts or the fix touches loader glue, port manually** -
-  cross-reference both PRs, and never leave a sibling line silently unfixed:
-  either the pick lands or an issue records why the fix cannot exist there.
-- **Files that must stay byte-identical across lines** (so picks apply
-  cleanly): the shared workflows (union loader triggers), this file (verbatim
-  pulls), `.gitattributes`, `.github/scripts/stable-baseline.sh`, the
-  `gradle.properties` key set (values differ per line - `loader_id`,
-  versions, Java level - keys never), the `settings.gradle` comment, README
-  structure. Rule of thumb: a file that differs between lines without a
-  loader/version reason is drift - fix it before it costs a conflicted pick.
-- **Loader glue diverges by design - isolate it:** `build.gradle` (moddev vs
-  ForgeGradle), loader API packages (`net.neoforged.*` vs `net.minecraftforge.*`),
-  version-specific MC API code (components vs NBT, attachments vs capabilities),
-  `neoforge.mods.toml` vs `mods.toml`. Keep loader-specific code in
-  identifiable classes/packages; a business-logic fix should rarely need to
-  touch them.
-- **Release numbers match across lines.** Every loader line and MC version of
-  the same mod ships the same numbers: when one line releases 1.1.1, the
-  others release 1.1.1 too (ruling #126 - superseding the old "versions are
-  per line" independence; tags still embed the loader line, so nothing
-  collides). Each line still auto-bumps on its own merges, so the numbers are
-  kept in step by cutting the same channel on every line as content lands -
-  identical content must never ship as different numbers on two lines (the
-  2026-12-01 drift: the same change released as 1.1.1-alpha.01 on one line and
-  1.1.0-alpha.07 on the other).
-- **Template pulls stay template pulls.** Parity PRs go to every line
-  individually and are never bundled with fix or port work.
+- **A fix lands as one PR on the default branch.** Shared `src/` compiles on
+  every node it applies to. Where a fix is loader- or version-specific it is
+  gated in place with the versioned comments (`//? if forge`, `//? if 1.21.1`)
+  or sits behind the loader seam, so the same commit still builds every node.
+- **Loader glue diverges by design - isolate it:** the per-loader build
+  scripts (`build.forge.gradle`, `build.neoforge.gradle`,
+  `build.fabric.gradle`), loader API packages (`net.minecraftforge.*` vs
+  `net.neoforged.*` vs `net.fabricmc.*`), version-specific MC API code
+  (components vs NBT, attachments vs capabilities) and per-loader metadata
+  (`mods.toml`, `neoforge.mods.toml`, `fabric.mod.json`). Keep such code in
+  identifiable classes/packages behind the gates; a business-logic fix should
+  rarely need to touch them.
+- **Release numbers match across targets by construction.** One
+  `mod_version`, one commit, one lockstep release tagged with that version
+  and carrying every target's jar. Identical content can no longer ship as
+  different numbers on two lines (the 2026-12-01 drift: the same change
+  released as 1.1.1-alpha.01 on one line and 1.1.0-alpha.07 on the other,
+  which is what the lockstep rule of #126 existed to prevent).
+- **Files that must stay byte-identical across repos** (so template pulls
+  apply cleanly): the shared workflows, this file
+  (verbatim pulls), `.gitattributes`, `.github/scripts/stable-baseline.sh`,
+  the `gradle.properties` key set (values differ per node and per repo -
+  `loader_id`, versions, Java level - keys never), the `settings.gradle.kts`
+  comment, README structure. Rule of thumb: a file that differs between repos
+  without a loader/version reason is drift - fix it before it costs a
+  conflicted pull.
+- **Template pulls stay template pulls.** Parity PRs are never bundled with
+  fix or port work.
 
 ## House style
 
@@ -299,9 +345,12 @@ The org's approved rewrite of record is `tensura-jade` PR #27
 ## CI & release model
 
 - `ci.yml` runs three checks that back the branch protection rulesets: **junit**
-  (build + the JUnit suite, asserted non-vacuous), **gametest** (`runGameTestServer`,
-  graded on the `All N required tests passed` log line - the exit code is not a
-  reliable signal) and **version-bump** (a beta or stable bump must change the
+  (build + the JUnit suite on every node, aggregated across
+  `versions/*/build/test-results` and asserted non-vacuous), **gametest**
+  (`runGameTestServer`, graded on the `All N required tests passed` log line -
+  the exit code is not a reliable signal; the harness lives on the neoforge
+  node - the GameTest API is loader-specific - so the job is neoforge-only
+  until a node grows its own suite) and **version-bump** (a beta or stable bump must change the
   version file and nothing else; an `-alpha` bump may bundle work; a PR labelled
   `breaking` forces the next clean bump to raise the major or minor version).
 - **Branch protection:** the default branch is guarded by two repository rulesets -
@@ -388,10 +437,11 @@ The org's approved rewrite of record is `tensura-jade` PR #27
   analyze/static (gated after the post-transition observation, template issue
   #43); the only exclusions are data-only repos where the workflows do not
   exist (they must never require a check that can never run).- `version-bump.yml` opens an isolated version-bump PR (only the version file changes).
-- `release.yml` publishes a GitHub release for `<loader line>-<mod_version>` on a push
-  to a loader-line branch when that release does not exist yet, attaching the jar the
-  build produced. Tag and jar name are derived from `gradle.properties` (`mod_id` +
-  `minecraft_version`), so a rename needs no edit here. Pre-releases are
+- `release.yml` publishes **one lockstep GitHub release per mod_version** -
+  tagged with the bare version and carrying every target's jar - on a push to
+  `main` when that release does not exist yet. Targets are discovered from
+  `versions/*/gradle.properties` (the jars from their build dirs), so adding a
+  node needs no edit here. Pre-releases are
   enabled by default: an `-alpha`/`-beta` version publishes on the first push
   that would create it (the default lives in release.yml as
   `${ALPHA_RELEASES:-true}` - repository variables cannot ship in template
@@ -399,9 +449,11 @@ The org's approved rewrite of record is `tensura-jade` PR #27
   to opt out, which skips with a log line rather than a failure. Promoted from
   `tensura-iaf-growth`, the org's reference implementation, and its release
   notes are player-facing - rewrite them when promoting the file into a mod.
-- `publish.yml` publishes the jar as a Maven artifact to the org's GitHub Packages
-  registry whenever a GitHub release is published, via the `maven-publish` block in
-  `build.gradle` (artifactId is `mod_id`; pom metadata comes from `gradle.properties`;
+- `publish.yml` publishes every target's jar as a Maven artifact to the org's
+  GitHub Packages registry whenever a GitHub release is published - one GAV per
+  node (`<artifactId>:<loader>-<mc_version>-<version>`, template#126), via the
+  `maven-publish` block in each node's build script (pom metadata comes from
+  `gradle.properties`;
   the block's URL names the repository it lives in - the rename checklist covers it).
   Alpha, beta and stable releases all publish: pre-releases are gated upstream by
   `release.yml`, so anything that reaches "release published" is meant to be
