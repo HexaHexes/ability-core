@@ -35,9 +35,9 @@ name: Version bump (post-merge)
 
 on:
   push:
-    # Loader-line branches only (org rule): one branch per supported
-    # loader/version; there is no main/master.
-    branches: [ 'neoforge-*' ]
+    # The one-tree rule: the default branch is `main`, hosting the whole
+    # multi-target tree. There are no per-loader branches to list.
+    branches: [ 'main' ]
     paths-ignore:
       - '.github/**'
   # Manual retry for a failed bump: dispatch instead of waiting for the next
@@ -156,8 +156,8 @@ jobs:
           sed -i "s/^mod_version=.*/mod_version=$NEXT/" gradle.properties
           git add gradle.properties
           git commit -m "Version slot $NEXT (post-merge auto-bump)"
-          # Push back to the branch this run was triggered on - the loader line
-          # - never a hardcoded trunk name.
+          # Push back to the branch this run was triggered on (`main`, the
+          # one-tree default).
           git push origin "HEAD:$GITHUB_REF_NAME"
 
           echo "pushed $NEXT - the push cascade triggers Release"

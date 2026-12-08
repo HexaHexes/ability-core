@@ -3,15 +3,21 @@ name: Publish
 # Publishes this repo's artifacts to the org's GitHub Packages Maven registry,
 # so consumers resolve them from Maven and never from a local jar.
 #
+# The Stonecutter tree carries one publication per target (versions/<node>),
+# each with its own template#126 GAV (<artifactId>:<loader>-<mc>-<version>).
+# `./gradlew publish` aggregates every node - one run publishes one GAV per
+# target.
+#
+# The checkout is AT THE TAG (the release tag, or the dispatched tag): the
+# publication's version comes from the checked-out tree's gradle.properties,
+# and a dispatch that lags a version bump (back-to-back merges) would
+# otherwise publish the bumped GAV instead of the tag's (observed in the
+# ability-hotbar #245/#246 cascade - issue #247).
+#
 # Runs for every release - alpha, beta and stable alike. Pre-releases are gated
 # upstream: release.yml only creates an -alpha/-beta release when the repository
 # variable ALPHA_RELEASES is true, so anything that reaches "release published"
 # here is meant to be consumable.
-#
-# The Stonecutter tree carries one publication per target
-# (versions/<node>), each with its own template#126 GAV. The tag selects the
-# node: <loader>-<mc>-<version> names exactly one node project, and only its
-# publish task runs - so a two-release merge publishes each GAV once.
 #
 # workflow_dispatch exists so a maintainer can republish a version after a
 # packaging fix without cutting a new release; pass the tag.
@@ -26,7 +32,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to publish (<loader>-<mc>-<version>; selects the node)'
+        description: 'Release tag to publish (<version>; checks out that tag)'
         required: true
         type: string
 
@@ -45,11 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # The tag, not the default branch: the publication's version comes
-          # from the checked-out tree's gradle.properties, and a dispatch that
-          # lags a version bump (back-to-back merges) would otherwise publish
-          # the bumped GAV instead of the tag's - colliding 409 with the
-          # tag's own dispatch and skipping the tagged GAV entirely.
+          # The tag, not the default branch - see the header note.
           ref: ${{ github.event.release.tag_name || inputs.tag }}
 
       - name: Set up JDK 21
@@ -59,23 +61,8 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      - name: Resolve the node from the tag
-        id: resolve
-        env:
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
-        run: |
-          set -euo pipefail
-          # TAG is <loader>-<mc>-<version>; the node project is versions/<mc>-<loader>.
-          LOADER=$(echo "$TAG" | cut -d- -f1)
-          MC=$(echo "$TAG" | cut -d- -f2)
-          if [ ! -f "versions/$MC-$LOADER/gradle.properties" ]; then
-            echo "::error::Tag $TAG does not name a target (no versions/$MC-$LOADER)."
-            exit 1
-          fi
-          echo "node=$MC-$LOADER" >> "$GITHUB_OUTPUT"
-
       - name: Publish to GitHub Packages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_ACTOR: ${{ github.actor }}
-        run: ./gradlew ":${{ steps.resolve.outputs.node }}:publish" --no-daemon --stacktrace
+        run: ./gradlew publish --no-daemon --stacktrace

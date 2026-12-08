@@ -9,7 +9,7 @@ name: Dependency submission
 
 on:
   push:
-    branches: [ 'neoforge-*' ]   # loader-line branches (org rule); no main/master
+    branches: [ 'main' ]   # the one-tree rule: the default branch hosts the whole multi-target tree
   pull_request:
 
 permissions:
