@@ -12,7 +12,7 @@ name: CodeQL
 on:
   pull_request:
   push:
-    branches: [ 'neoforge-*' ]   # loader-line branches (org rule); no main/master
+    branches: [ 'main' ]   # the one-tree rule: the default branch hosts the whole multi-target tree
   schedule:
     - cron: '27 4 * * 1'   # weekly; off-the-hour minute avoids the cron rush
   workflow_dispatch:
