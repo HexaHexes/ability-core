@@ -120,7 +120,12 @@ jobs:
           # One jar per node: versions/<node>/build/libs/<mod_id>-<loader>-<mc>-<version>.jar.
           # The count must match the node count - a node that built no jar fails
           # the release loudly instead of shipping a partial download set.
-          NODES=$(find versions -mindepth 1 -maxdepth 1 -type d | wc -l)
+          # Registered nodes, not directories: a node can be PREPARED in
+          # versions/ (its gradle.properties committed) before its registration
+          # in settings.gradle.kts is uncommented - the fabric-port pattern -
+          # and only registered nodes build jars. The ^[[:space:]]*version\(
+          # anchor also skips commented-out registrations.
+          NODES=$(grep -cE '^[[:space:]]*version\(' settings.gradle.kts || true)
           JARS=$(find versions -path '*/build/libs/*.jar' | sort)
           JAR_COUNT=$(echo "$JARS" | grep -c . || true)
           echo "targets: $NODES, jars: $JAR_COUNT"
