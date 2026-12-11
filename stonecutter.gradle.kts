@@ -10,7 +10,7 @@ plugins {
     // node's toolkit.
     id("net.neoforged.moddev") version "2.0.148" apply false
     id("net.neoforged.moddev.legacyforge") version "2.0.148" apply false
-    id("fabric-loom") version "1.13-SNAPSHOT" apply false
+    id("fabric-loom") version "1.13.6" apply false
     // The formatting gate lives on the root project. Spotless refuses targets
     // outside the project directory, and the nodes' project dir is
     // versions/<node> while the shared sources live at the repo root - a
