@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.config;
 
 import com.mojang.logging.LogUtils;
@@ -77,3 +78,4 @@ public final class ConfigInspection {
         }
     }
 }
+//?}

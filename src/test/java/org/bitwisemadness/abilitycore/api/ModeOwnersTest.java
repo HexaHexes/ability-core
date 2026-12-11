@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -151,3 +152,4 @@ class ModeOwnersTest {
         assertFalse(ModeOwners.remove(ABILITY), "second removal is a no-op");
     }
 }
+//?}

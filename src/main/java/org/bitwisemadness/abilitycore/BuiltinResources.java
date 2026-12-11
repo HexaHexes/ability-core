@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore;
 
 import com.mojang.logging.LogUtils;
@@ -230,3 +231,4 @@ public final class BuiltinResources {
         return Math.min(max, balance + amount);
     }
 }
+//?}

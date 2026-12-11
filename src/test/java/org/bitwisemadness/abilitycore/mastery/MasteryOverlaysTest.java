@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.mastery;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -92,3 +93,4 @@ class MasteryOverlaysTest {
         assertNull(MasteryOverlays.specFor(UNDECLARED));
     }
 }
+//?}

@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.activation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -299,3 +300,4 @@ class ExternalCooldownTest {
         assertNull(CooldownOwners.handlerFor(UNKNOWN), "undeclared ids answer null");
     }
 }
+//?}

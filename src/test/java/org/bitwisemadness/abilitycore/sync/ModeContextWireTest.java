@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.sync;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -119,3 +120,4 @@ class ModeContextWireTest {
                 "tensura:fireball", "direct_slot", 3, 12345L, "wibble", "", "area")));
     }
 }
+//?}

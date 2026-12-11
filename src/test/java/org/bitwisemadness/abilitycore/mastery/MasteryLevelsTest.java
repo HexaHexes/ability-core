@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.mastery;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -168,3 +169,4 @@ class MasteryLevelsTest {
                 "degenerate levels price at 0");
     }
 }
+//?}

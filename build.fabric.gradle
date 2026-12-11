@@ -1,0 +1,160 @@
+// Node build script: versions/1.21.1-fabric - Minecraft 1.21.1 on Fabric
+// (Loom, official Mojang mappings, Java 21). The core is self-contained on
+// this loader: no foreign mods to resolve, and the Ley Lines interop
+// conditions out per the dependency verdict. Phase 1 ships the loader
+// presence + the loader-neutral surface; the registry, config,
+// persistence and command fabric branches land in the following phases.
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'fabric-loom'
+    id 'com.github.spotbugs' version '6.5.13'
+    id 'checkstyle'
+}
+
+def loader = property('loader_id')           // 'fabric'
+def mc = property('minecraft_version')       // '1.21.1'
+
+version = property('mod_version')
+group = property('mod_group_id')
+
+base {
+    // The line-scheme jar name (agents/AGENTS.md):
+    // <mod_id>-<loader>-<mc_version>-<version>.jar
+    archivesName = "${property('mod_id')}-${loader}-${mc}"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+// No dev runs and no gametest source set on this node yet: the gametest
+// harness is loader-native (the neoforge node runs it), and fabric's
+// gametest API is a different surface.
+loom {
+}
+
+// Expand the ${...} placeholders in src/main/templates/fabric (the
+// fabric.mod.json) at build time, so mod identity is edited in one place
+// (gradle.properties) rather than duplicated.
+def modMetadataProps = [
+        minecraft_version      : property('minecraft_version'),
+        minecraft_version_range: property('minecraft_version_range'),
+        mod_id                 : property('mod_id'),
+        mod_name               : property('mod_name'),
+        mod_license            : property('mod_license'),
+        mod_version            : property('mod_version'),
+        mod_authors            : property('mod_authors'),
+        mod_description        : property('mod_description'),
+        deps_fabric_loader     : property('deps.fabric_loader'),
+]
+def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    inputs.properties modMetadataProps
+    expand modMetadataProps
+    // Root-relative: the node project dir is versions/<node>, the per-loader
+    // templates live in the root src/main/templates/<loader>.
+    from rootProject.file("src/main/templates/${loader}")
+    into layout.buildDirectory.dir('generated/sources/modMetadata')
+}
+sourceSets.main.resources.srcDir generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// JUnit suite: the CI junit check grades it and refuses to pass on an empty
+// run, so this configuration must stay wired in every derived repo. Loom
+// puts the Minecraft classpath on the test source set, so the contract
+// tests (codec/validation) compile here like on the moddev lines; the
+// neoforge-only fixture parts are conditioned out of this node's sources.
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mc}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${property('deps.fabric_loader')}"
+
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.junit.platform:junit-platform-launcher'
+}
+
+// The vanilla-bootstrap session listener is shared test-tree code, but its
+// service registration is loader-scoped: Loom's test runtime is bare (no
+// moddev bootstrap), so this node registers it exactly like the forge line
+// does. Neoforge bootstraps for free and never loads it.
+sourceSets.test.resources.srcDir rootProject.file('src/test/resources-fabric')
+
+test {
+    useJUnitPlatform()
+    // Pin the working directory to the repo root: the node project dir is
+    // versions/<node>, and tests resolving repo paths must see the tree the
+    // single-target build saw.
+    workingDir = rootProject.projectDir
+}
+
+// --- Publishing -------------------------------------------------------------
+
+// Per-target GAVs in the template#126 shape: one mod_version, every target
+// publishing distinct coordinates. Fabric jars are published
+// intermediary-mapped (loom's standard).
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+            artifactId = property('mod_id')
+            version = "${loader}-${mc}-${property('mod_version')}"
+            pom {
+                name = mod_name
+                description = mod_description
+                licenses {
+                    license {
+                        name = mod_license
+                    }
+                }
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = 'GitHubPackages'
+            url = uri('https://maven.pkg.github.com/HexaHexes/ability-core')
+            credentials {
+                username = System.getenv('GITHUB_ACTOR') ?: project.findProperty('gpr.user')
+                password = System.getenv('GITHUB_TOKEN') ?: project.findProperty('gpr.key')
+            }
+        }
+    }
+}
+
+// --- Static analysis (enforced) ----------------------------------------------
+spotbugs {
+    effort = com.github.spotbugs.snom.Effort.MAX
+    // Shared EI_EXPOSE_REP/EI_EXPOSE_REP2 exclusions; scope rule in the file.
+    excludeFilter = rootProject.file('config/spotbugs-exclude.xml')}
+
+spotbugsTest {
+    enabled = false
+}
+checkstyle {
+    toolVersion = '10.21.0'
+    configFile = rootProject.file('config/checkstyle/checkstyle.xml')
+    maxWarnings = 0
+}
+
+tasks.withType(Checkstyle).configureEach {
+    reports {
+        html.required = true
+        xml.required = true
+    }
+}
+
+spotbugsMain {
+    // HTML report into build/reports/spotbugs for the CI artifact upload.
+    reports {
+        html.required = true
+        xml.required = false
+    }
+}

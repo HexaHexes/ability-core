@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -175,3 +176,4 @@ class CooldownContractTest {
         assertEquals(Optional.of(Duration.ZERO), CooldownContract.remaining(NATIVE_PROJECTED, null));
     }
 }
+//?}

@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.config;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
@@ -231,3 +232,4 @@ public final class ConfigDiagnostics {
         return next;
     }
 }
+//?}

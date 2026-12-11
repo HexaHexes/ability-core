@@ -1,4 +1,4 @@
-//? if 1.21.1 {
+//? if 1.21.1 && !fabric {
 package org.bitwisemadness.abilitycore.sync;
 
 import java.nio.file.Files;

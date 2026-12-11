@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.sync;
 
 //? if neoforge {
@@ -27,3 +28,4 @@ public final class MasteryQueryAnsweredEvent extends Event {
         return response;
     }
 }
+//?}

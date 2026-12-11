@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.mastery;
 
 import com.google.gson.JsonElement;
@@ -192,3 +193,4 @@ public final class MasteryLevels {
         thresholds = table;
     }
 }
+//?}

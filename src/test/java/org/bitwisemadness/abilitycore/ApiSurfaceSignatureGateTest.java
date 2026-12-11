@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore;
 
 import static org.junit.jupiter.api.Assertions.fail;
@@ -191,3 +192,4 @@ class ApiSurfaceSignatureGateTest {
         }
     }
 }
+//?}

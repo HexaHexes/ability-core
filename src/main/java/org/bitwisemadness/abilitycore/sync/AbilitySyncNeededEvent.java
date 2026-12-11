@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.sync;
 
 //? if neoforge {
@@ -80,3 +81,4 @@ public class AbilitySyncNeededEvent extends Event {
         return LogicalSide.SERVER;
     }
 }
+//?}
