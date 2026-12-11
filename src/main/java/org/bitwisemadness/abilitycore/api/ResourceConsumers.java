@@ -12,6 +12,10 @@ import net.neoforged.fml.ModList;
 /*
 import net.minecraftforge.fml.ModList;
 */
+//?} elif fabric {
+/*
+import net.fabricmc.loader.api.FabricLoader;
+*/
 //?}
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -97,8 +101,14 @@ public final class ResourceConsumers {
     }
 
     private static boolean isModLoaded(String modId) {
+        //? if fabric {
+        /*
+        return FabricLoader.getInstance().isModLoaded(modId);
+        */
+        //?} else {
         ModList modList = ModList.get();
         return modList != null && modList.isLoaded(modId);
+        //?}
     }
 
     public static Optional<ResourceConsumer> get(String resourceId) {

@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.mastery;
 
 import java.util.LinkedHashMap;
@@ -48,3 +49,4 @@ public final class MasteryRouting {
         return out;
     }
 }
+//?}

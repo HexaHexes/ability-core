@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.mastery;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -85,3 +86,4 @@ class MasteryExclusionsTest {
         assertFalse(CoreConfig.masteryBlacklisted(null));
     }
 }
+//?}

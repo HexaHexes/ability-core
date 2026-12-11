@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.mastery;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -83,3 +84,4 @@ class MasteryRoutingTest {
                 "no negative XP anywhere, even from an overspent share list");
     }
 }
+//?}

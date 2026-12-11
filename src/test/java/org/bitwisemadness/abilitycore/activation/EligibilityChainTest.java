@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.activation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -264,3 +265,4 @@ class EligibilityChainTest {
         assertEquals(2, reads.get(), "one live mode read per refusal - never cached");
     }
 }
+//?}

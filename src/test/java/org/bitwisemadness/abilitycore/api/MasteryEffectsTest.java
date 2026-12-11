@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -116,3 +117,4 @@ class MasteryEffectsTest {
         }
     }
 }
+//?}

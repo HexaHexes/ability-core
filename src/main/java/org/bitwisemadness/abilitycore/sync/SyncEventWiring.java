@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.sync;
 
 import com.mojang.logging.LogUtils;
@@ -67,3 +68,4 @@ public final class SyncEventWiring {
         }
     }
 }
+//?}

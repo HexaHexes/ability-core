@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.api;
 
 import com.mojang.logging.LogUtils;
@@ -182,3 +183,4 @@ public final class MasteryEffects {
         return max * (1.0 - Math.exp(-rate * level));
     }
 }
+//?}

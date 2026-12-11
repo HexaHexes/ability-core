@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.command;
 
 import com.mojang.brigadier.CommandDispatcher;
@@ -216,3 +217,4 @@ public final class MasteryCommand {
         return String.format(java.util.Locale.ROOT, "%.2f", xp);
     }
 }
+//?}

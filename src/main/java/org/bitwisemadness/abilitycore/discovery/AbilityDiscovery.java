@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.discovery;
 
 import java.util.ArrayList;
@@ -143,3 +144,4 @@ public final class AbilityDiscovery {
         return get(abilityId);
     }
 }
+//?}

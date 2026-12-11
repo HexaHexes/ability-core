@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.mastery;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -172,3 +173,4 @@ class MasterySpecOverlayTest {
                 "a negative cap fails at decode, never half-applies");
     }
 }
+//?}

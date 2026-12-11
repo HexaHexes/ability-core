@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -76,3 +77,4 @@ class CoreConfigTest {
         assertEquals(CoreConfig.RefusalLogMode.ONCE_PER_KEY, CoreConfig.malformedPayloadLog());
     }
 }
+//?}

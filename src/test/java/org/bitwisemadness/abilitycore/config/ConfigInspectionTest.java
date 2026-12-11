@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -130,3 +131,4 @@ class ConfigInspectionTest {
         // no exception, no file created: inspection observes, it never makes
     }
 }
+//?}

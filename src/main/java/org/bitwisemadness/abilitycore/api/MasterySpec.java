@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.api;
 
 import java.util.ArrayList;
@@ -208,3 +209,4 @@ public record MasterySpec(
                 Collections.unmodifiableMap(merged), maxLevel);
     }
 }
+//?}

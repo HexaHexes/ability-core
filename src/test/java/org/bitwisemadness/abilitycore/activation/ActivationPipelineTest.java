@@ -1,3 +1,4 @@
+//? if !fabric {
 package org.bitwisemadness.abilitycore.activation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -414,3 +415,4 @@ class ActivationPipelineTest {
                 new ActivationResult(ActivationOutcome.REFUSED_RESTRICTED, "custom.key").effectiveMessageKey());
     }
 }
+//?}
