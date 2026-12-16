@@ -1,4 +1,3 @@
-//? if !fabric {
 package org.bitwisemadness.abilitycore.api;
 
 import com.mojang.logging.LogUtils;
@@ -174,4 +173,3 @@ public final class MasteryAwards {
         }
     }
 }
-//?}

@@ -1,4 +1,3 @@
-//? if !fabric {
 package org.bitwisemadness.abilitycore.api;
 
 import java.util.ArrayList;
@@ -141,4 +140,3 @@ public record MasteryView(
         return new MasteryView(ownXp, ownLevel, aggregate, targets);
     }
 }
-//?}
