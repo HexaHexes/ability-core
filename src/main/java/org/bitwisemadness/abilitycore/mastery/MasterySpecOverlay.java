@@ -1,4 +1,4 @@
-//? if 1.21.1 && !fabric {
+//? if 1.21.1 {
 package org.bitwisemadness.abilitycore.mastery;
 
 import com.mojang.serialization.Codec;

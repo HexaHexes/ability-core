@@ -12,6 +12,7 @@
   },
   "depends": {
     "fabricloader": ">=${deps_fabric_loader}",
+    "fabric-api": "*",
     "minecraft": "${minecraft_version_range}"
   }
 }
