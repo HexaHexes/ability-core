@@ -1,4 +1,3 @@
-//? if !fabric {
 package org.bitwisemadness.abilitycore.api;
 
 import java.util.Optional;
@@ -79,4 +78,3 @@ public final class ModeContract {
         return answer == null ? Optional.empty() : answer;
     }
 }
-//?}
