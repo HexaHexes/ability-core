@@ -1,4 +1,3 @@
-//? if !fabric {
 package org.bitwisemadness.abilitycore.api;
 
 import java.util.EnumMap;
@@ -87,4 +86,3 @@ public final class MasteryEffectHandlers {
         return axis != null && name != null && HANDLERS.get(axis).remove(name) != null;
     }
 }
-//?}
