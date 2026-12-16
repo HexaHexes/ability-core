@@ -1,4 +1,3 @@
-//? if !fabric {
 package org.bitwisemadness.abilitycore.api;
 
 import java.util.Map;
@@ -112,4 +111,3 @@ public final class ModeOwners {
         return abilityId != null && ENTRIES.remove(abilityId) != null;
     }
 }
-//?}

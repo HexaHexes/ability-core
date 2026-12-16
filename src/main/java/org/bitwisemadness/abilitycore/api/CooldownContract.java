@@ -1,4 +1,3 @@
-//? if !fabric {
 package org.bitwisemadness.abilitycore.api;
 
 import java.time.Duration;
@@ -84,4 +83,3 @@ public final class CooldownContract {
         return Duration.ofMillis(Math.max(0L, remainingTicks) * MILLIS_PER_TICK);
     }
 }
-//?}
