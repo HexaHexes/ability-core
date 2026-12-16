@@ -1,4 +1,3 @@
-//? if !fabric {
 package org.bitwisemadness.abilitycore.api;
 
 import com.mojang.logging.LogUtils;
@@ -6,10 +5,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+//? if !fabric {
 import net.minecraft.nbt.CompoundTag;
+//?}
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+//? if !fabric {
 import org.bitwisemadness.abilitycore.config.CoreConfig;
+//?}
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -202,6 +205,11 @@ public final class CooldownOwners {
      * player the moment a cooldown starts and read back at login, so a
      * rejoin or restart cannot reset one. Game time is absolute, so a saved
      * expiry reads correctly after a restart.
+     *
+     * <p>The persistence half rides the loader's player-attachment API
+     * ({@code getPersistentData} - a NeoForge/Forge extension, not vanilla),
+     * so it is gated to the spec loaders and fabric stays in-memory: the
+     * config key is a no-op there, matching its shipped-off default.</p>
      */
     public static final class CoreCooldownTracker implements CooldownTracker {
 
@@ -239,9 +247,11 @@ public final class CooldownOwners {
             expiryByPlayer
                     .computeIfAbsent(player.getUUID(), k -> new ConcurrentHashMap<>())
                     .put(abilityId, expiry);
+            //? if !fabric {
             if (CoreConfig.persistExternalCooldowns()) {
                 persist(player, abilityId, expiry);
             }
+            //?}
         }
 
         /**
@@ -251,6 +261,7 @@ public final class CooldownOwners {
          * can only ever lengthen what memory already holds, never shorten
          * it. An unreadable tag costs the entries, never the join.
          */
+        //? if !fabric {
         public void restore(ServerPlayer player) {
             if (!CoreConfig.persistExternalCooldowns()) {
                 return;
@@ -278,8 +289,10 @@ public final class CooldownOwners {
                         player.getName().getString(), unreadable.toString());
             }
         }
+        //?}
 
         /** Writes one cooldown beside the player (persist-on-start). */
+        //? if !fabric {
         private void persist(ServerPlayer player, ResourceLocation abilityId, long expiry) {
             try {
                 CompoundTag root = player.getPersistentData();
@@ -292,6 +305,7 @@ public final class CooldownOwners {
                         player.getName().getString(), unwritable.toString());
             }
         }
+        //?}
 
         /** Test isolation. */
         public void clear() {
@@ -299,4 +313,3 @@ public final class CooldownOwners {
         }
     }
 }
-//?}

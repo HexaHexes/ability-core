@@ -1,4 +1,3 @@
-//? if !fabric {
 package org.bitwisemadness.abilitycore.api;
 
 import java.util.Map;
@@ -104,4 +103,3 @@ public final class VisibilityHandlers {
         return abilityId != null && HANDLERS.remove(abilityId) != null;
     }
 }
-//?}
