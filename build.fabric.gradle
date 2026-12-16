@@ -69,12 +69,17 @@ tasks.withType(JavaCompile).configureEach {
 // neoforge-only fixture parts are conditioned out of this node's sources.
 repositories {
     mavenCentral()
+    // fabric-api resolves from Fabric's maven (the datapack reload
+    // listeners ride its resource-loader; the pin tracks the newest
+    // 1.21.1 line, the same one the addon and pseudocore pin).
+    maven { url = 'https://maven.fabricmc.net/' }
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${mc}"
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${property('deps.fabric_loader')}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1"
 
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'

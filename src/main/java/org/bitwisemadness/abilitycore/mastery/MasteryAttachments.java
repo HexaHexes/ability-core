@@ -194,4 +194,110 @@ public final class MasteryAttachments {
 }
 
 */
+//?} elif fabric {
+/*
+package org.bitwisemadness.abilitycore.mastery;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.world.level.saveddata.SavedData;
+
+/^*
+ * The fabric twin of the neoforge attachment: the same
+ * {@link #data(ServerPlayer)} read, persisted in one world-level
+ * {@link SavedData} store keyed by player UUID. World-level is what buys
+ * the neoforge attachment's {@code copyOnDeath} for free - the store
+ * never dies with the player entity, so progression survives death with
+ * no copy hook. The store is server-side only; clients read the mastery
+ * answer exclusively through the query payload pair.
+ *
+ * <p>The store marks itself dirty on every read: the writes land through
+ * the returned {@link MasteryData} instance (which has no loader-side
+ * dirty hook - the neoforge attachment never needed one, since the player
+ * save carries its state unconditionally), so read-time dirtying is what
+ * makes every autosave capture anything written since the last one. The
+ * file is small and the reads precede the writes, so nothing can be lost
+ * short of a crash between a grant and the next autosave.</p>
+ ^/
+public final class MasteryAttachments {
+
+    private MasteryAttachments() {
+    }
+
+    /^* Called from the fabric entrypoint at init: nothing to wire - the store is lazy. ^/
+    public static void register() {
+    }
+
+    /^* The player's store (creates their entry on first read). ^/
+    public static MasteryData data(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null) {
+            // A client-side player: the store is server-side only, the
+            // view is ephemeral and empty. Nothing on this side writes.
+            return new MasteryData();
+        }
+        return Store.get(server).data(player.getUUID());
+    }
+
+    /^*
+     * The world-level store: one save file under {@code data/}, holding
+     * every player's mastery XP store. The {@code SAVED_DATA_MAP_DATA}
+     * fixer constant is inert for this file - the store is always written
+     * at the current data version - but the factory requires a non-null
+     * type for the reload path.
+     ^/
+    public static final class Store extends SavedData {
+        private static final String FILE_ID = "ability_core_mastery";
+
+        private final Map<String, MasteryData> byPlayer = new HashMap<>();
+
+        public Store() {
+        }
+
+        public static Store get(MinecraftServer server) {
+            return server.overworld().getDataStorage().computeIfAbsent(
+                    new SavedData.Factory<>(Store::new, Store::load,
+                            DataFixTypes.SAVED_DATA_MAP_DATA),
+                    FILE_ID);
+        }
+
+        public static Store load(CompoundTag root, HolderLookup.Provider provider) {
+            Store store = new Store();
+            ListTag players = root.getList("players", Tag.TAG_COMPOUND);
+            for (int i = 0; i < players.size(); i++) {
+                CompoundTag entry = players.getCompound(i);
+                store.byPlayer.put(entry.getString("uuid"),
+                        MasteryData.load(entry.getCompound("mastery")));
+            }
+            return store;
+        }
+
+        @Override
+        public CompoundTag save(CompoundTag root, HolderLookup.Provider provider) {
+            ListTag players = new ListTag();
+            for (Map.Entry<String, MasteryData> entry : byPlayer.entrySet()) {
+                CompoundTag playerTag = new CompoundTag();
+                playerTag.putString("uuid", entry.getKey());
+                playerTag.put("mastery", entry.getValue().save());
+                players.add(playerTag);
+            }
+            root.put("players", players);
+            return root;
+        }
+
+        public MasteryData data(UUID player) {
+            setDirty();
+            return byPlayer.computeIfAbsent(player.toString(), k -> new MasteryData());
+        }
+    }
+}
+*/
 //?}
