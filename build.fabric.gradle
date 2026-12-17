@@ -1,9 +1,10 @@
 // Node build script: versions/1.21.1-fabric - Minecraft 1.21.1 on Fabric
 // (Loom, official Mojang mappings, Java 21). The core is self-contained on
 // this loader: no foreign mods to resolve, and the Ley Lines interop
-// conditions out per the dependency verdict. Phase 1 ships the loader
-// presence + the loader-neutral surface; the registry, config,
-// persistence and command fabric branches land in the following phases.
+// conditions out per the dependency verdict. Phase 1 shipped the loader
+// presence + the loader-neutral surface; phases 2a-2r added the config,
+// api, mastery and registry fabric branches; persistence (beyond the
+// mastery store) and the command branches land in the following phases.
 plugins {
     id 'java-library'
     id 'maven-publish'

@@ -242,4 +242,144 @@ public final class AbilityRegistries {
 }
 
 */
+//?} elif fabric {
+/*
+package org.bitwisemadness.abilitycore.registry;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import net.minecraft.resources.ResourceLocation;
+import org.bitwisemadness.abilitycore.api.AbilityDefinition;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Nullable;
+
+/^*
+ * The fabric carrier of the core-owned ability registry (REQ-CORE-01,
+ * ADR-001) - the static-map twin of the spec loaders' built-in registry.
+ *
+ * <p>Fabric has no mod-bus registry event for custom registries, and every
+ * fabric-live consumer reads by id or iterates the id set - so the honest
+ * carrier is a static volatile id-to-definition map, not a platform
+ * registry: providers register in code through {@link
+ * #register(ResourceLocation, AbilityDefinition)} at their own init (the
+ * seam the spec loaders' {@code RegisterEvent} wiring plays), and the
+ * entrypoint installs the empty carrier at mod init - the
+ * null-until-loaded window matches NewRegistryEvent's timing, so
+ * {@link #isReady()} keeps its placeholder contract.</p>
+ *
+ * <p>Registration semantics: duplicate ids are rejected loudly (vanilla's
+ * duplicate rule), and malformed definitions are rejected by the same
+ * {@code validateOrThrow} the spec loaders' {@code onAdd} callback runs -
+ * both sides validate identically.</p>
+ *
+ * <p>No client sync: the spec loaders sync the id map through the
+ * platform's registry snapshot; fabric's sync surface is a later phase,
+ * and every fabric-live read today is server-side. Client-known
+ * definition content rides explicit payloads there (REQ-CORE-08,
+ * recorded on core#19) - unchanged here.</p>
+ *
+ * <p>The live carrier is exposed through {@link #registry()} as an
+ * unmodifiable view rather than a public field: null-until-loaded
+ * semantics stay identical, and the field is not externally mutable.</p>
+ ^/
+public final class AbilityRegistries {
+
+    private static volatile Map<ResourceLocation, AbilityDefinition> registry;
+
+    private AbilityRegistries() {
+    }
+
+    /^*
+     * Entrypoint wiring: installs the empty carrier, idempotently. From
+     * here on absent ids answer the registry's own missing-entry
+     * semantics, not the pre-load window - and providers may register.
+     ^/
+    public static void register() {
+        if (registry == null) {
+            registry = Map.of();
+        }
+    }
+
+    /^*
+     * The provider seam: registers one definition - call from the
+     * provider's own init, fabric has no registry event to listen on.
+     * Installs the carrier on first use; duplicate ids are rejected
+     * loudly; malformed definitions are validated exactly as the spec
+     * loaders validate on add.
+     *
+     * @param abilityId the id the definition registers under
+     * @param definition the provider's definition
+     ^/
+    public static void register(ResourceLocation abilityId, AbilityDefinition definition) {
+        Objects.requireNonNull(abilityId, "abilityId");
+        Objects.requireNonNull(definition, "definition");
+        Map<ResourceLocation, AbilityDefinition> current = registry;
+        Map<ResourceLocation, AbilityDefinition> base = current == null ? Map.of() : current;
+        if (base.containsKey(abilityId)) {
+            throw new IllegalStateException("Duplicate ability id registered: " + abilityId);
+        }
+        definition.validateOrThrow(abilityId);
+        Map<ResourceLocation, AbilityDefinition> next = new HashMap<>(base);
+        next.put(abilityId, definition);
+        registry = Map.copyOf(next);
+    }
+
+    /^*
+     * The live carrier, or null until the entrypoint (or the first
+     * registration) installed it - never null once the game reaches
+     * gameplay state - as an unmodifiable map view. The map shape keeps
+     * every read-side call site (containsKey/keySet/get) identical to
+     * the spec loaders' registry reads.
+     ^/
+    @Nullable
+    public static Map<ResourceLocation, AbilityDefinition> registry() {
+        Map<ResourceLocation, AbilityDefinition> current = registry;
+        return current == null ? null : Collections.unmodifiableMap(current);
+    }
+
+    /^*
+     * The definition for this id <b>with any datapack overlay merged at
+     * lookup</b> (issue #12), or null when the id is absent or the
+     * carrier is not installed yet. Every definition read in core goes
+     * through here so display, validation and charging all see the same
+     * overlaid values; lookups are live, so a datapack {@code /reload}
+     * applies immediately.
+     ^/
+    @Nullable
+    public static AbilityDefinition definition(ResourceLocation abilityId) {
+        Map<ResourceLocation, AbilityDefinition> current = registry;
+        if (current == null) {
+            return null;
+        }
+        AbilityDefinition base = current.get(abilityId);
+        if (base == null) {
+            return null;
+        }
+        DefinitionOverlay overlay = DefinitionOverlays.get(abilityId);
+        return overlay != null ? overlay.mergeInto(base) : base;
+    }
+
+    /^* False until the carrier was installed (login-window placeholder rule). ^/
+    public static boolean isReady() {
+        return registry != null;
+    }
+
+    /^*
+     * Test-support: installs an isolated fixture carrier (unit tests
+     * cannot boot a loader). Production code must never call this - use
+     * the live carrier from {@link #registry()}.
+     *
+     * @param fixture the map to serve, or null to reset to the
+     *                pre-install window
+     ^/
+    @ApiStatus.Internal
+    public static void installRegistryForTests(
+            @Nullable Map<ResourceLocation, AbilityDefinition> fixture) {
+        registry = fixture == null ? null : Map.copyOf(fixture);
+    }
+}
+
+*/
 //?}
