@@ -275,4 +275,178 @@ public final class DefinitionOverlays {
 }
 
 */
+//?} elif fabric {
+/*
+package org.bitwisemadness.abilitycore.registry;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.logging.LogUtils;
+import com.mojang.serialization.JsonOps;
+import java.util.HashMap;
+import java.util.Map;
+import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.profiling.ProfilerFiller;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+
+/^*
+ * Datapack definition overlays on the ability carrier (issue #12's
+ * data-map sub-part) - the fabric twin of the forge reload listener: the
+ * SAME datapack file NeoForge's DataMapLoader scans
+ * ({@code data/<ns>/data_maps/ability_core/abilities/definition_overlay.json})
+ * loads through a reload listener and lives in a map here - fabric has no
+ * registry data maps. Lookups stay <b>live</b>: a datapack {@code /reload}
+ * installs fresh values for the next lookup - one map swap, no per-read
+ * cache.
+ *
+ * <p>Server-side only on this line: the forge arm pushes the map to
+ * clients over the core channel on login and after every reload, and the
+ * fabric network surface is a later phase - until it lands the overlays
+ * drive the server-authoritative reads (charging, validation) while the
+ * client display side stays where it is today (spec-loader-only).
+ * {@link org.bitwisemadness.abilitycore.registry.AbilityRegistries#definition}
+ * merges whatever is installed here at lookup, exactly like the spec
+ * loaders merge their data-map values.</p>
+ *
+ * <p>Registration happens in the fabric entrypoint ({@link #register()},
+ * the ResourceManagerHelper reload-listener shape). The test seam
+ * {@link #installOverlaysForTests} mirrors
+ * {@link org.bitwisemadness.abilitycore.registry.AbilityRegistries#installRegistryForTests}.</p>
+ ^/
+public final class DefinitionOverlays {
+
+    /^* The file name inside {@code data/<ns>/data_maps/ability_core/abilities/}. ^/
+    private static final String FILE_NAME = "definition_overlay";
+
+    /^* The folder inside a datapack's {@code data/<ns>/} (neoforge's path). ^/
+    private static final String FOLDER = "data_maps/ability_core/abilities";
+
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    /^* The live map, installed by the reload listener (server-side only). ^/
+    private static volatile Map<ResourceLocation, DefinitionOverlay> overlays = Map.of();
+
+    @Nullable
+    private static volatile Map<ResourceLocation, DefinitionOverlay> testOverlays;
+
+    private DefinitionOverlays() {
+    }
+
+    /^* Called from the fabric entrypoint at init: registers the reload listener. ^/
+    public static void register() {
+        ResourceManagerHelper.get(PackType.SERVER_DATA)
+                .registerReloadListener(new Listener());
+    }
+
+    /^* The server-data reload listener, carrying the fabric identity. ^/
+    private static final class Listener
+            extends SimpleJsonResourceReloadListener
+            implements IdentifiableResourceReloadListener {
+
+        private static final ResourceLocation ID =
+                ResourceLocation.fromNamespaceAndPath("ability_core", "definition_overlays");
+
+        Listener() {
+            super(new Gson(), FOLDER);
+        }
+
+        @Override
+        public ResourceLocation getFabricId() {
+            return ID;
+        }
+
+        @Override
+        protected void apply(Map<ResourceLocation, JsonElement> files,
+                ResourceManager resourceManager, ProfilerFiller profiler) {
+            install(files);
+        }
+    }
+
+    /^*
+     * The reload body: every file named {@code definition_overlay}
+     * contributes its values (later files win on conflicts); a file that
+     * does not parse logs and is skipped - the reload never fails.
+     *
+     * @param files vanilla-keyed files from scanDirectory with their JSON
+     ^/
+    static void install(Map<ResourceLocation, JsonElement> files) {
+        Map<ResourceLocation, DefinitionOverlay> loaded = new HashMap<>();
+        for (Map.Entry<ResourceLocation, JsonElement> entry : files.entrySet()) {
+            if (!FILE_NAME.equals(entry.getKey().getPath())) {
+                continue;
+            }
+            try {
+                mergeValues(entry.getValue(), loaded);
+            } catch (RuntimeException e) {
+                LOGGER.error("Definition overlay file {} is invalid - ignored: {}",
+                        entry.getKey(), e.getMessage());
+            }
+        }
+        overlays = Map.copyOf(loaded);
+    }
+
+    /^*
+     * Parses one file into the accumulating map. NeoForge's data-map file is
+     * a {@code DataMapFile} record ({@code replace}/{@code values}/
+     * {@code removals}); a bare id-to-overlay object parses too, so both
+     * shapes a datapack may carry load. {@code removals} are an
+     * advanced-type feature this overlay never used - ignored with a debug
+     * line when present.
+     ^/
+    private static void mergeValues(JsonElement file,
+            Map<ResourceLocation, DefinitionOverlay> into) {
+        JsonObject object = file.getAsJsonObject();
+        JsonElement values = object.has("values") ? object.get("values") : file;
+        if (!values.isJsonObject()) {
+            throw new IllegalArgumentException("overlay file must be an object (or carry 'values')");
+        }
+        if (object.has("removals") && !object.get("removals").isJsonNull()) {
+            LOGGER.debug("definition overlay removals are neoforge-only - ignored here");
+        }
+        for (Map.Entry<String, JsonElement> overlay : values.getAsJsonObject().entrySet()) {
+            DefinitionOverlay parsed = DefinitionOverlay.CODEC
+                    .parse(JsonOps.INSTANCE, overlay.getValue())
+                    .resultOrPartial(error -> LOGGER.error(
+                            "Definition overlay for '{}' is invalid - skipped: {}",
+                            overlay.getKey(), error))
+                    .orElse(null);
+            if (parsed != null) {
+                // 1.21 removed the single-arg constructor; parse is the
+                // replacement (the forge arm's copy predates it).
+                into.put(ResourceLocation.parse(overlay.getKey()), parsed);
+            }
+        }
+    }
+
+    /^*
+     * The overlay attached to this id, or null. Live read (never cached):
+     * a datapack {@code /reload} changes the answer on the next lookup.
+     ^/
+    @Nullable
+    public static DefinitionOverlay get(ResourceLocation abilityId) {
+        Map<ResourceLocation, DefinitionOverlay> installed = testOverlays;
+        if (installed != null) {
+            return installed.get(abilityId);
+        }
+        return overlays.get(abilityId);
+    }
+
+    /^*
+     * Test-support: swaps the overlay source wholesale (mirrors
+     * {@link org.bitwisemadness.abilitycore.registry.AbilityRegistries#installRegistryForTests}); always reset in
+     * teardown.
+     ^/
+    public static void installOverlaysForTests(@Nullable Map<ResourceLocation, DefinitionOverlay> overlays) {
+        testOverlays = overlays == null ? null : Map.copyOf(overlays);
+    }
+}
+
+*/
 //?}
