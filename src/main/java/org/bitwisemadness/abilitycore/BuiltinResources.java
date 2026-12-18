@@ -1,4 +1,3 @@
-//? if !fabric {
 package org.bitwisemadness.abilitycore;
 
 import com.mojang.logging.LogUtils;
@@ -15,8 +14,8 @@ import org.slf4j.Logger;
  * deliberate {@code free} pair, #93): health,
  * hunger, experience points and experience levels - the vanilla pools every
  * pack can price abilities against without an addon. Registered once at mod
- * construction ({@link AbilityCore}'s constructor), which the pairing rule
- * and the registration timing contract both assume.
+ * init (the spec loaders' mod constructor, the fabric entrypoint), which the
+ * pairing rule and the registration timing contract both assume.
  *
  * <p>Each pair is a thin player adapter over <b>pure helpers</b>
  * ({@link #poolCheck}, {@link #deductIntegral}) so the arithmetic and the
@@ -231,4 +230,3 @@ public final class BuiltinResources {
         return Math.min(max, balance + amount);
     }
 }
-//?}

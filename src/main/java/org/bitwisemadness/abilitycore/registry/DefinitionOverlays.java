@@ -286,13 +286,19 @@ import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
 import java.util.HashMap;
 import java.util.Map;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
+import org.bitwisemadness.abilitycore.sync.DefinitionOverlaySync;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -306,11 +312,13 @@ import org.slf4j.Logger;
  * installs fresh values for the next lookup - one map swap, no per-read
  * cache.
  *
- * <p>Server-side only on this line: the forge arm pushes the map to
- * clients over the core channel on login and after every reload, and the
- * fabric network surface is a later phase - until it lands the overlays
- * drive the server-authoritative reads (charging, validation) while the
- * client display side stays where it is today (spec-loader-only).
+ * <p>The push rides this line too (the fabric network surface, phase 2t):
+ * the forge arm's login/reload sends spelled through fabric-api - the map
+ * goes to each client on join ({@code ServerPlayConnectionEvents.JOIN})
+ * and after every datapack reload, over {@link DefinitionOverlaySync} -
+ * so the menu renders the same merged definitions the server charges
+ * against. The live server is tracked through the lifecycle events (the
+ * forge arm's {@code ServerLifecycleHooks} has no fabric equivalent).
  * {@link org.bitwisemadness.abilitycore.registry.AbilityRegistries#definition}
  * merges whatever is installed here at lookup, exactly like the spec
  * loaders merge their data-map values.</p>
@@ -339,10 +347,17 @@ public final class DefinitionOverlays {
     private DefinitionOverlays() {
     }
 
-    /^* Called from the fabric entrypoint at init: registers the reload listener. ^/
+    /^* Called from the fabric entrypoint at init: registers the listeners. ^/
     public static void register() {
         ResourceManagerHelper.get(PackType.SERVER_DATA)
                 .registerReloadListener(new Listener());
+        // The live server, tracked for the post-reload push - the forge
+        // arm's ServerLifecycleHooks.getCurrentServer shape
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> currentServer = server);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> currentServer = null);
+        // The login push: the same moment the forge arm's PlayerLoggedInEvent fires
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+                sender.sendPacket(new DefinitionOverlaySync(overlays)));
     }
 
     /^* The server-data reload listener, carrying the fabric identity. ^/
@@ -366,6 +381,7 @@ public final class DefinitionOverlays {
         protected void apply(Map<ResourceLocation, JsonElement> files,
                 ResourceManager resourceManager, ProfilerFiller profiler) {
             install(files);
+            syncToPlayers();
         }
     }
 
@@ -445,6 +461,33 @@ public final class DefinitionOverlays {
      ^/
     public static void installOverlaysForTests(@Nullable Map<ResourceLocation, DefinitionOverlay> overlays) {
         testOverlays = overlays == null ? null : Map.copyOf(overlays);
+    }
+
+    /^*
+     * The live server, tracked for the post-reload push - null when no
+     * server is running (the unit-test reload: nothing to push).
+     ^/
+    @Nullable
+    private static volatile MinecraftServer currentServer;
+
+    /^* Pushes the fresh map to every connected player (after a reload). ^/
+    private static void syncToPlayers() {
+        MinecraftServer server = currentServer;
+        if (server == null) {
+            return; // no live server (unit-test reload): nothing to push
+        }
+        DefinitionOverlaySync payload = new DefinitionOverlaySync(overlays);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            ServerPlayNetworking.send(player, payload);
+        }
+    }
+
+    /^*
+     * Client-side: install the server's pushed map (login and reload sync;
+     * the singleplayer client overwrites with identical content).
+     ^/
+    public static void installSynced(Map<ResourceLocation, DefinitionOverlay> synced) {
+        overlays = Map.copyOf(synced);
     }
 }
 

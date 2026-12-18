@@ -1,4 +1,3 @@
-//? if !fabric {
 package org.bitwisemadness.abilitycore;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -205,4 +204,3 @@ class BuiltinResourcesTest {
         }
     }
 }
-//?}

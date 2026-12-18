@@ -163,4 +163,58 @@ public final class NetworkRegistration {
 }
 
 */
+//?} elif fabric {
+/*
+package org.bitwisemadness.abilitycore.sync;
+
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+
+/^*
+ * The fabric registrar: the same payload inventory as the spec arms'
+ * registrar (3 serverbound + 2 clientbound), in the shape fabric gives a
+ * mod - no channel concept, each payload type carrying its own id, so the
+ * spec registrar's {@code versioned("6").optional()} contract maps to
+ * both sides registering the same codecs and a peer without the mod
+ * simply never sending on them (ADR-003's rule, spelled per payload on
+ * fabric).
+ *
+ * <p>Called from the fabric entrypoint, which runs on both physical
+ * sides: the codecs register before any receiver (fabric enforces the
+ * order), the S2C codecs before the client entrypoint's receivers, and
+ * the C2S receivers bind a JVM-global registry only the logical server
+ * consults - on a dedicated server they serve the game, and in
+ * singleplayer the integrated server shares this JVM and the same
+ * registry. Every receiver hands straight to the payload's static
+ * handler: fabric already runs play receivers on the server thread (the
+ * spec arms' enqueueWork hop is that loader's equivalent).</p>
+ ^/
+public final class NetworkRegistration {
+
+    private NetworkRegistration() {
+    }
+
+    /^* Registers every codec, then every C2S receiver. Called from the entrypoint. ^/
+    public static void register() {
+        PayloadTypeRegistry.playC2S().register(
+                ActivateAbilityPayload.TYPE, ActivateAbilityPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(
+                ReleaseAbilityPayload.TYPE, ReleaseAbilityPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(
+                MasteryQueryRequest.TYPE, MasteryQueryRequest.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(
+                MasteryQueryResponse.TYPE, MasteryQueryResponse.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(
+                DefinitionOverlaySync.TYPE, DefinitionOverlaySync.STREAM_CODEC);
+
+        ServerPlayNetworking.registerGlobalReceiver(ActivateAbilityPayload.TYPE,
+                (payload, context) -> ActivateAbilityPayload.handle(payload, context));
+        ServerPlayNetworking.registerGlobalReceiver(ReleaseAbilityPayload.TYPE,
+                (payload, context) -> ReleaseAbilityPayload.handle(payload, context));
+        ServerPlayNetworking.registerGlobalReceiver(MasteryQueryRequest.TYPE,
+                (payload, context) -> MasteryQueryRequest.handle(payload, context));
+    }
+}
+
+*/
 //?}
