@@ -8,7 +8,8 @@
   "license": "${mod_license}",
   "environment": "*",
   "entrypoints": {
-    "main": ["org.bitwisemadness.abilitycore.fabric.AbilityCoreFabric"]
+    "main": ["org.bitwisemadness.abilitycore.fabric.AbilityCoreFabric"],
+    "client": ["org.bitwisemadness.abilitycore.fabric.AbilityCoreFabricClient"]
   },
   "depends": {
     "fabricloader": ">=${deps_fabric_loader}",
