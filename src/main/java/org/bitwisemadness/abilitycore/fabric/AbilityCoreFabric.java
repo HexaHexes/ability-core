@@ -6,11 +6,13 @@ import net.fabricmc.api.ModInitializer;
 import org.slf4j.Logger;
 
 /^*
- * The fabric entrypoint. Phases 1-2r wire the config branch
+ * The fabric entrypoint. Phases 1-2s wire the config branch
  * ({@code config/ability_core.json}), the registry carrier with its
- * definition overlay reload listener, and the mastery storage: the
+ * definition overlay reload listener, the mastery storage (the
  * world-level SavedData store and the server-data reload listeners for
- * the mastery level tables and spec overlays. Persistence (beyond the
+ * the mastery level tables and spec overlays), and the activation
+ * pipeline: the canonical statics from {@code AbilityCoreConstants} with
+ * the four built-in steps registered at init. Persistence (beyond the
  * mastery store) and the command fabric branches land in the following
  * phases, each its own PR.
  ^/
@@ -26,7 +28,8 @@ public final class AbilityCoreFabric implements ModInitializer {
         org.bitwisemadness.abilitycore.mastery.MasteryAttachments.register();
         org.bitwisemadness.abilitycore.mastery.MasteryOverlays.register();
         org.bitwisemadness.abilitycore.mastery.MasteryLevelsListener.register();
-        LOGGER.info("Ability Core (fabric) initialized - Phase 2r: the registry carrier + the definition overlays");
+        org.bitwisemadness.abilitycore.AbilityCoreConstants.registerPipelineSteps();
+        LOGGER.info("Ability Core (fabric) initialized - Phase 2s: the activation pipeline");
     }
 }
 
