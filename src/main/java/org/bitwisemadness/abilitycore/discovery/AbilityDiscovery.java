@@ -1,4 +1,3 @@
-//? if !fabric {
 package org.bitwisemadness.abilitycore.discovery;
 
 import java.util.ArrayList;
@@ -8,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
-import org.bitwisemadness.abilitycore.AbilityCore;
+import org.bitwisemadness.abilitycore.AbilityCoreConstants;
 import org.bitwisemadness.abilitycore.api.AbilityDefinition;
 import org.bitwisemadness.abilitycore.registry.AbilityRegistries;
 import org.jetbrains.annotations.Nullable;
@@ -70,7 +69,7 @@ public final class AbilityDiscovery {
      * would get past the pipeline's built-in RESOLVE/ADAPTER gates.
      */
     public static boolean isResolvable(ResourceLocation abilityId) {
-        return isRegistered(abilityId) && AbilityCore.HANDLERS.has(abilityId);
+        return isRegistered(abilityId) && AbilityCoreConstants.HANDLERS.has(abilityId);
     }
 
     public static Optional<AbilityDefinition> get(ResourceLocation abilityId) {
@@ -144,4 +143,3 @@ public final class AbilityDiscovery {
         return get(abilityId);
     }
 }
-//?}

@@ -1,4 +1,3 @@
-//? if !fabric {
 package org.bitwisemadness.abilitycore.activation;
 
 import com.mojang.logging.LogUtils;
@@ -293,4 +292,3 @@ public final class ResourceChargeStep implements ActivationPipeline.Step {
         return null;
     }
 }
-//?}
