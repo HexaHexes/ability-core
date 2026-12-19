@@ -113,31 +113,45 @@ jobs:
           fi
 
           MOD_ID=$(grep '^mod_id=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
-          JAR=$(ls versions/*/build/libs/"$MOD_ID"-*.jar | head -1)
-          echo "jar: $JAR"
+
+          # Single-loader repos build into build/libs; a Stonecutter repo has no
+          # root jar task and builds each node into versions/<node>/build/libs.
+          shopt -s nullglob
+          JARS=(build/libs/"$MOD_ID"-*.jar versions/*/build/libs/"$MOD_ID"-*.jar)
+          if [ "${#JARS[@]}" -eq 0 ]; then
+            echo "::error::The build produced no $MOD_ID jar to check."
+            exit 1
+          fi
+          echo "jars: ${JARS[*]}"
 
           # Subset, not count equality: a repo may also hand-author data/**
-          # files that belong in the jar alongside the generated ones
-          # (tiered-echoes ships three), and the failure that matters is a
-          # GENERATED file left out of the jar.
-          unzip -l "$JAR" | awk '{print $NF}' | grep '^data/.*\.json$' | sort > jar_files.txt
+          # files beside the generated ones (tiered-echoes ships three), and
+          # the failure that matters is a GENERATED file left out of every jar.
+          # Jars are unioned because generated content can be loader-specific.
+          : > jar_files.txt
+          for JAR in "${JARS[@]}"; do
+            unzip -l "$JAR" | awk '$NF ~ /^data\/.*\.json$/ { print $NF }' >> jar_files.txt
+          done
+          sort -o jar_files.txt jar_files.txt
           (cd src/generated/resources && find data -name '*.json' | sort) > disk_files.txt
           MISSING=$(comm -23 disk_files.txt jar_files.txt)
 
           if [ -n "$MISSING" ]; then
-            echo "::error::Generated datapack files missing from the jar:"
+            echo "::error::Generated datapack files missing from every jar:"
             echo "$MISSING"
             exit 1
           fi
 
-          echo "Jar ships all $(wc -l < disk_files.txt) generated datapack files."
+          echo "Jars ship all $(wc -l < disk_files.txt) generated datapack files."
 
       - name: Upload jar
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: jar
-          path: versions/*/build/libs/*.jar
+          path: |
+            build/libs/*.jar
+            versions/*/build/libs/*.jar
           if-no-files-found: ignore
           retention-days: 7
 
